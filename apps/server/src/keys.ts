@@ -71,7 +71,7 @@ function loadKey(dir: string, name: string, type: "ed25519" | "ml-dsa-65", alg: 
     try {
       ({ privateKey } = generateKeyPairSync(type as "ed25519"));
     } catch {
-      throw new Error(`This Node.js (${process.version}) can't create ${alg} keys. Signed.md needs Node.js 24.6 or later.`);
+      throw new Error(`This Node.js (${process.version}) can't create ${alg} keys. Signed.md needs Node.js 24.7 or later.`);
     }
     writeFileSync(keyPath, privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
     writeFileSync(metaPath, JSON.stringify({ created_at: new Date().toISOString() }));
