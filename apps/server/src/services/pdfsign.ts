@@ -21,6 +21,22 @@ function sha256(b: Uint8Array): Buffer {
 }
 
 /**
+ * Seal keys must be RSA 3072 or larger, or ECDSA P-384 or P-521. P-256 and RSA 2048 are refused,
+ * following the 2026 guidance to move authentication off 256-bit elliptic curves. PDF readers
+ * can't check ML-DSA yet, so a post-quantum seal waits for them.
+ */
+export function assertStrongSealKey(key: KeyObject): void {
+  const d = key.asymmetricKeyDetails ?? {};
+  const ok =
+    (key.asymmetricKeyType === "rsa" && (d.modulusLength ?? 0) >= 3072) ||
+    (key.asymmetricKeyType === "ec" && (d.namedCurve === "secp384r1" || d.namedCurve === "secp521r1"));
+  if (!ok) {
+    const what = key.asymmetricKeyType === "rsa" ? `RSA ${d.modulusLength}` : key.asymmetricKeyType === "ec" ? `ECDSA ${d.namedCurve}` : key.asymmetricKeyType;
+    throw new Error(`PDF_SIGNING_KEY_FILE is ${what}. Use RSA 3072 or larger, or ECDSA P-384.`);
+  }
+}
+
+/**
  * The certificate that signs completed PDFs (PAdES). By default each installation creates a
  * self-signed RSA certificate in DATA_DIR/keys. PDF readers then show the signature as intact but
  * the signer as "unknown". To get a trusted (green) signature in Adobe Reader, set
@@ -29,6 +45,7 @@ function sha256(b: Uint8Array): Buffer {
 export function loadSigningIdentity(dataDir: string, accountName: string, env: NodeJS.ProcessEnv = process.env): SigningIdentity {
   if (env.PDF_SIGNING_KEY_FILE && env.PDF_SIGNING_CERT_FILE) {
     const key = createPrivateKey(readFileSync(env.PDF_SIGNING_KEY_FILE));
+    assertStrongSealKey(key);
     const pems = readFileSync(env.PDF_SIGNING_CERT_FILE, "utf8").match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g) ?? [];
     if (pems.length === 0) throw new Error("PDF_SIGNING_CERT_FILE has no certificates");
     return { key, chain: pems.map((p) => new X509Certificate(p)) };

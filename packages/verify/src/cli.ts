@@ -5,7 +5,7 @@ const HELP = `signed-md verify <agreement.zip> [--keys <keys.json>] [--json]
 
 Verifies a Signed.md completion package offline:
   - every file matches the signed manifest
-  - the manifest signature is valid
+  - the manifest signatures are valid (Ed25519, and ML-DSA-65 since Signed.md 1.3)
   - the evidence log hash chain is intact
   - every signer signed the exact agreement content
 
@@ -64,6 +64,7 @@ export function run(argv: string[]): number {
   console.log("");
   if (report.ok) {
     console.log(trustedKeys ? "VALID: the package is intact and signed by a key you trust." : "VALID: the package is intact. Pass --keys to also check who signed it.");
+    if (!report.post_quantum) console.log("Note: this package has no post-quantum signature (it was made before Signed.md 1.3).");
   } else {
     console.log("INVALID: the package was changed or is incomplete.");
   }

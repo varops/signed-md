@@ -10,7 +10,7 @@ docker compose up -d
 
 Open `http://localhost:3000`, create the administrator, and you're ready. Without SMTP, emails appear on the **Outbox** page, so you can try the full flow first.
 
-To run without Docker you need Node.js 22.18 or later, pnpm, and [Typst](https://github.com/typst/typst/releases) 0.13 on the `PATH`:
+To run without Docker you need Node.js 24.7 or later (for the post-quantum signatures), pnpm, and [Typst](https://github.com/typst/typst/releases) 0.13 on the `PATH`:
 
 ```bash
 pnpm install

@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { verifyPackageFiles } from "@signed-md/core";
+import { canonicalJson, verifyPackageFiles } from "@signed-md/core";
 import { unzipSync } from "fflate";
 import { afterAll, describe, expect, it } from "vitest";
 import { getAccount, updateAccount } from "../src/services/accounts.ts";
@@ -87,11 +87,31 @@ describe("end-to-end signing flow (services)", async () => {
     expect(arts.map((a) => a.type)).toEqual(["pdf", "zip"]);
     const zip = await readArtifact(ctx, arts.find((a) => a.type === "zip")!.id);
     const files = unzipSync(new Uint8Array(zip!.data));
-    expect(Object.keys(files).sort()).toEqual(["agreement.json", "agreement.md", "evidence.json", "manifest.json", "manifest.sig", "public-key.json", "signatures.json", "signed.pdf"]);
+    expect(Object.keys(files).sort()).toEqual(["agreement.json", "agreement.md", "evidence.json", "manifest.json", "manifest.mldsa.sig", "manifest.sig", "public-key.json", "signatures.json", "signed.pdf"]);
     const report = verifyPackageFiles(files, { trustedKeys: [ctx.keys.info.public_key] });
     expect(report.checks.filter((c) => !c.ok)).toEqual([]);
     expect(report.ok).toBe(true);
+    expect(report.post_quantum).toBe(true);
     expect(report.signers.map((s) => s.key)).toEqual(["client", "provider"]);
+    // Trusting only the post-quantum key is enough for a package that carries both signatures.
+    expect(verifyPackageFiles(files, { trustedKeys: [ctx.keys.pqInfo.public_key] }).trusted_key).toBe(true);
+
+    // A bad or missing ML-DSA signature fails, even with a valid Ed25519 one.
+    const badPq = Buffer.from(files["manifest.mldsa.sig"]!.toString());
+    badPq[10] = badPq[10] === 65 ? 66 : 65;
+    expect(verifyPackageFiles({ ...files, "manifest.mldsa.sig": badPq }).ok).toBe(false);
+    const { "manifest.mldsa.sig": _pq, ...noPq } = files;
+    expect(verifyPackageFiles(noPq).ok).toBe(false);
+
+    // Downgrade: rewritten as an Ed25519-only @1 package. That needs the Ed25519 key (here we have it),
+    // and it is still valid on its own, but a caller who trusts the ML-DSA key doesn't trust it.
+    const m = JSON.parse(Buffer.from(files["manifest.json"]!).toString());
+    const { pq_key_id: _k, pq_alg: _a, ...v1 } = { ...m, format: "signed-md/manifest@1" };
+    const old = { ...noPq, "manifest.json": Buffer.from(JSON.stringify(v1)), "manifest.sig": Buffer.from(ctx.keys.sign(canonicalJson(v1))) };
+    const oldReport = verifyPackageFiles(old, { trustedKeys: [ctx.keys.pqInfo.public_key] });
+    expect(oldReport.post_quantum).toBe(false);
+    expect(oldReport.trusted_key).toBe(false);
+    expect(verifyPackageFiles(old).ok).toBe(true);
 
     // Tampering is detected.
     const tampered = { ...files, "agreement.md": Buffer.from(Buffer.from(files["agreement.md"]!).toString().replace("1,200.00", "12.00")) };

@@ -140,7 +140,7 @@ export function createApp(ctx: Ctx) {
     const account = await ctx.db.selectFrom("accounts").select("name").limit(1).executeTakeFirst();
     const { certificatePem, pdfIdentity } = await import("./services/pdfsign.ts");
     const pdfCert = account ? certificatePem(pdfIdentity(ctx.config.dataDir, account.name).chain[0]!) : null;
-    return c.json({ keys: [ctx.keys.info], pdf_signing_certificates: pdfCert ? [pdfCert] : [] });
+    return c.json({ keys: [ctx.keys.info, ctx.keys.pqInfo], pdf_signing_certificates: pdfCert ? [pdfCert] : [] });
   });
 
   // Bundled fonts (OFL): the contract fonts, so the signing page matches the PDF, and the app's font.

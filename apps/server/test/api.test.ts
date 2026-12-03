@@ -112,5 +112,6 @@ describe("REST API", async () => {
     expect((await app.request("/health")).status).toBe(200);
     const keys = (await (await app.request("/.well-known/signed-md-keys.json")).json()) as any;
     expect(keys.keys[0].kid).toBe(ctx.keys.info.kid);
+    expect(keys.keys[1]).toMatchObject({ kid: ctx.keys.pqInfo.kid, alg: "ML-DSA-65" });
   });
 });

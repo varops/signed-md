@@ -478,9 +478,10 @@ The Markdown is the source of truth. The PDF is a rendition of it.
 
 - The manifest lists every file in the package with its SHA-256 and size.
 - The manifest is serialised as canonical JSON (RFC 8785).
-- It is signed with an installation-controlled Ed25519 key. The base64 signature is stored in `manifest.sig`, next to `manifest.json`.
+- It is signed with two installation-controlled keys: Ed25519 (`manifest.sig`) and ML-DSA-65, the post-quantum signature from FIPS 204 (`manifest.mldsa.sig`). Both cover the same canonical bytes, and both must be valid, so a package stays sound if either algorithm is broken. The manifest names both keys (`key_id`, `pq_key_id`), so the ML-DSA signature can't be stripped without breaking the Ed25519 one.
+- Packages made before 1.3 have the format `signed-md/manifest@1` and only the Ed25519 signature. They still verify, and the verifier says they have no post-quantum signature. From 1.3 on the format is `signed-md/manifest@2`.
 - Verification also recomputes the evidence hash chain, checks that `agreement.md` matches the content hash recorded when the document was sent, and checks each signer's recorded field hashes against `signatures.json`.
-- The public key is included in the package and published at `/.well-known/signed-md-keys.json`.
+- The public keys are included in the package (`public-key.json`, with the ML-DSA key under `post_quantum`) and published at `/.well-known/signed-md-keys.json`.
 
 A separate verification command and a documented `openssl` procedure must verify hashes and signatures without contacting the originating server.
 
@@ -492,7 +493,7 @@ The completed PDF is rendered as PDF/A-2b, then sealed with a PAdES signature (`
 
 - CMS SignedData with contentType, messageDigest, and signing-certificate-v2 as signed attributes (no signingTime; the time is in the signature dictionary).
 - An RFC 3161 signature-time-stamp token as an unsigned attribute.
-- The sealing certificate is a per-installation RSA-3072 certificate (`DATA_DIR/keys/pdf-signing-*.pem`), or an operator-provided one (`PDF_SIGNING_KEY_FILE`, `PDF_SIGNING_CERT_FILE`). It is published in `public-key.json` and `/.well-known/signed-md-keys.json`, so the manifest signature binds the PDF certificate to the installation key.
+- The sealing certificate is a per-installation RSA-3072 certificate (`DATA_DIR/keys/pdf-signing-*.pem`), or an operator-provided one (`PDF_SIGNING_KEY_FILE`, `PDF_SIGNING_CERT_FILE`). An operator key must be RSA 3072 or larger, or ECDSA P-384 or P-521. PDF readers can't check ML-DSA yet. It is published in `public-key.json` and `/.well-known/signed-md-keys.json`, so the manifest signature binds the PDF certificate to the installation key.
 
 ### Trusted timestamps
 
@@ -509,7 +510,7 @@ Each signer agrees to the electronic record and signature disclosure before the 
 
 ### Offline verification
 
-`signed-md verify` checks: the manifest signature and file hashes; the manifest timestamp; the PDF signature (digest, signature, signing-certificate binding, full-document coverage, the expected installation certificate, and its timestamp); the evidence hash chain; that `agreement.md` matches what was sent; and that each signer's recorded values match.
+`signed-md verify` checks: the manifest signatures (Ed25519 and ML-DSA-65) and file hashes; the manifest timestamp; the PDF signature (digest, signature, signing-certificate binding, full-document coverage, the expected installation certificate, and its timestamp); the evidence hash chain; that `agreement.md` matches what was sent; and that each signer's recorded values match.
 
 A hash chain alone does not prove identity or establish that an event occurred at a particular real-world time.
 
@@ -698,7 +699,7 @@ Prefer straightforward, testable modules with explicit boundaries.
 | Jobs | Own job table and in-process worker | No extra dependency |
 | Markdown | unified / remark (mdast) with a custom placeholder plugin; YAML front matter | Parse once, render to HTML (with `rehype-sanitize`) and to PDF |
 | PDF | Typst 0.13 CLI in the container; mdast converted to Typst markup; Typst's embedded fonts only (`--ignore-system-fonts`) | Small, fast, no network access, stable output |
-| Crypto | Node built-in Ed25519; canonical JSON (RFC 8785) | Verifiable with standard tools, including `openssl` |
+| Crypto | Node built-in Ed25519 and ML-DSA-65 (Node 24.7+); canonical JSON (RFC 8785) | Verifiable with standard tools, including `openssl` |
 | Auth | argon2id (`@node-rs/argon2`), signed login cookies (HMAC, one-hour sliding expiry), hashed prefixed API keys; single sign-on through an external service that writes the login cookie | Standard and simple; no OAuth code in the product |
 | Email | Nodemailer (SMTP) | |
 | Import (v1.2) | Firecrawl `pdf-inspector` (PDF) and `AnyDoc` (.docx and other formats), via Node bindings | Open source (MIT), fully local, fast; local OCR for scanned PDFs, on by default (model bundled in the image) |

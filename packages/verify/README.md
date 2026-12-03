@@ -30,6 +30,7 @@ Mutual NDA (doc_3ytrryxfn5b4qjhkxw18)
 Revision rev_b74005c16ce436bf916218d24c7e4b0a · key smdk_b8ab402827010b3c
 
   ✓ manifest signature valid
+  ✓ post-quantum signature valid (ML-DSA-65)  – smdk_4f1c0a9e2b7d3851
   ✓ file agreement.md
   ✓ PDF signature valid  – CN=Acme (Signed.md), O=Acme
   ✓ PDF not changed after signing
@@ -94,7 +95,7 @@ signed-md verify <agreement.zip> [--keys <keys.json>] [--json]
 | `1` | Invalid: the package was changed, is incomplete, or isn't a Signed.md package |
 | `2` | Wrong usage, or a file couldn't be read |
 
-You need Node.js 20 or later. The command is one bundled file with no dependencies. It reads only the files you give it and never connects to the internet.
+You need Node.js 24.7 or later, which can check the post-quantum (ML-DSA) signatures. The command is one bundled file with no dependencies. It reads only the files you give it and never connects to the internet.
 
 ## About Signed.md
 

@@ -6,6 +6,18 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+Evidence packages now carry a post-quantum signature, after the December 2026 guidance from CISA, the NSA and the ONCD on moving away from elliptic-curve and RSA cryptography.
+
+### Added
+
+- Every evidence package is signed twice: with the installation's Ed25519 key, as before (`manifest.sig`), and with a new ML-DSA-65 key (`manifest.mldsa.sig`). ML-DSA is the post-quantum signature standard (FIPS 204). Both signatures must be valid, so a package stays sound if either algorithm is broken. The new key is created on the first start of 1.3, in `DATA_DIR/keys/signing-key-mldsa.pem`, and published in `/.well-known/signed-md-keys.json` next to the Ed25519 key. Back it up with the other keys.
+- `signed-md verify` checks the ML-DSA signature. Packages made before 1.3 still verify, with a note that they have no post-quantum signature. If you trust only the ML-DSA key (`--keys`), older Ed25519-only packages don't count as signed by a trusted key.
+
+### Changed
+
+- Signed.md and the verifier need Node.js 24.7 or later, the first release that can make and check ML-DSA signatures. The Docker image already uses Node 24.
+- `PDF_SIGNING_KEY_FILE` must be RSA 3072 or larger, or ECDSA P-384 or P-521. RSA 2048 and P-256 keys are refused at start. The default self-signed seal is RSA 3072 and is unchanged.
+
 ## [1.2.1] – 2026-11-26
 
 ### Changed

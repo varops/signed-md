@@ -67,7 +67,7 @@ Each completed agreement comes as a ZIP:
 - **`signed.pdf`**: the PDF/A-2b document, sealed and timestamped, with a completion page listing each signer's events, IP address, device and signature.
 - **`evidence.json`**: a hash-chained log of every event: sent, opened, consented (with the full disclosure text), signed, declined, completed.
 - **`signatures.json`** and **`agreement.json`**: the signatures and the document's details.
-- **`manifest.json`**, **`manifest.sig`**, **`manifest.tsr`**: the list of files with their hashes, signed by the installation's key and timestamped.
+- **`manifest.json`**, **`manifest.sig`**, **`manifest.mldsa.sig`**, **`manifest.tsr`**: the list of files with their hashes, signed by the installation's two keys (Ed25519, and ML-DSA-65, which is designed to resist quantum computers) and timestamped.
 
 Anyone can check a package offline, without contacting the server:
 

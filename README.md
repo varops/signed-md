@@ -118,7 +118,7 @@ Don't send any documents without my approval.
 
 ### Or do it yourself
 
-You need Node.js 22.18+, pnpm and [Typst](https://github.com/typst/typst/releases) 0.13 on your `PATH`.
+You need Node.js 24.7+, pnpm and [Typst](https://github.com/typst/typst/releases) 0.13 on your `PATH`.
 
 ```bash
 pnpm install

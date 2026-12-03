@@ -186,7 +186,8 @@ export async function finalizeDocument(ctx: Ctx, documentId: string): Promise<vo
     "evidence.json": enc({ format: EVIDENCE_FORMAT, events }),
     "signed.pdf": pdf,
     // The manifest key, plus the certificate that signed the PDF, bound together by the manifest signature.
-    "public-key.json": enc({ ...ctx.keys.info, pdf_signing_certificate: certificatePem(identity.chain[0]!) }),
+    // Since 1.3 it also carries the post-quantum (ML-DSA-65) key, which signs the manifest as well.
+    "public-key.json": enc({ ...ctx.keys.info, pdf_signing_certificate: certificatePem(identity.chain[0]!), post_quantum: ctx.keys.pqInfo }),
   };
   const manifest: Manifest = {
     format: MANIFEST_FORMAT,
@@ -195,10 +196,14 @@ export async function finalizeDocument(ctx: Ctx, documentId: string): Promise<vo
     created_at: finalizedAt,
     key_id: ctx.keys.info.kid,
     alg: "Ed25519",
+    pq_key_id: ctx.keys.pqInfo.kid,
+    pq_alg: "ML-DSA-65",
     files: Object.entries(files).map(([path, data]) => ({ path, sha256: sha256(data), size: data.length })),
   };
   files["manifest.json"] = enc(manifest);
   files["manifest.sig"] = Buffer.from(ctx.keys.sign(canonicalJson(manifest)) + "\n");
+  // Both signatures cover the same bytes, so the package stays valid if either algorithm is broken.
+  files["manifest.mldsa.sig"] = Buffer.from(ctx.keys.signPq(canonicalJson(manifest)) + "\n");
   // An independent timestamp authority attests when the package existed (RFC 3161). Best effort.
   if (ctx.config.tsaUrl) {
     try {

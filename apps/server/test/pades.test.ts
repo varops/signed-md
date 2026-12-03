@@ -89,3 +89,15 @@ describe("PAdES-sealed PDF with trusted timestamps", async () => {
     expect(out).toContain("Total document signed");
   }, 60_000);
 });
+
+describe("seal key strength", () => {
+  it("refuses RSA 2048 and P-256, accepts RSA 3072 and P-384", async () => {
+    const { generateKeyPairSync } = await import("node:crypto");
+    const { assertStrongSealKey } = await import("../src/services/pdfsign.ts");
+    const key = (type: "rsa" | "ec", opt: object) => generateKeyPairSync(type as "rsa", opt as { modulusLength: number }).privateKey;
+    expect(() => assertStrongSealKey(key("rsa", { modulusLength: 2048 }))).toThrow(/RSA 2048/);
+    expect(() => assertStrongSealKey(key("ec", { namedCurve: "P-256" }))).toThrow(/prime256v1/);
+    expect(() => assertStrongSealKey(key("rsa", { modulusLength: 3072 }))).not.toThrow();
+    expect(() => assertStrongSealKey(key("ec", { namedCurve: "P-384" }))).not.toThrow();
+  });
+});
