@@ -6,6 +6,8 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+## [1.3.0] – 2026-12-03
+
 Evidence packages now carry a post-quantum signature, after the December 2026 guidance from CISA, the NSA and the ONCD on moving away from elliptic-curve and RSA cryptography.
 
 ### Added
