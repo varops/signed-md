@@ -91,7 +91,7 @@ When the last person signs, Signed.md renders the PDF once and seals it:
 - **PAdES seal**, so PDF readers flag any change made after signing.
 - **RFC 3161 timestamps** from a trusted authority (DigiCert by default).
 - **A certificate page** with every signer's consent, view and signing times, IP address and device.
-- **An evidence package** (ZIP) with the signed Markdown, the PDF, a hash-chained evidence log and a signed manifest.
+- **An evidence package** (ZIP) with the signed Markdown, the PDF, a hash-chained evidence log and a manifest signed twice: with Ed25519 and with the post-quantum ML-DSA-65.
 
 Anyone can check the package offline, without your server:
 
@@ -99,7 +99,7 @@ Anyone can check the package offline, without your server:
 npx signed-md verify agreement.zip --keys signed-md-keys.json
 ```
 
-`signed-md-keys.json` is the sender's `/.well-known/signed-md-keys.json`. The check confirms every file matches the signed manifest, the evidence chain is intact, and each signer signed the exact text. The verifier is the [`signed-md`](https://www.npmjs.com/package/signed-md) package on npm.
+`signed-md-keys.json` is the sender's `/.well-known/signed-md-keys.json`. The check confirms both manifest signatures, that every file matches the manifest, the evidence chain is intact, and each signer signed the exact text. The verifier is the [`signed-md`](https://www.npmjs.com/package/signed-md) package on npm.
 
 ## Quick start
 

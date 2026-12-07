@@ -60,7 +60,7 @@ All settings are environment variables. Invalid values stop the server at start 
 | `UNAVATAR_DOMAIN`, `GRAVATAR_DOMAIN` | `unavatar.io`, `gravatar.com` | The provider's domain, or a CDN pull zone in front of it, such as `avatars.example.com`. |
 | `UNAVATAR_TOKEN` | – | An unavatar.io publishable key (`pk_…`) for paid use, added to avatar links as `?token=`. Secret keys (`sk_…`) are refused, because the links are public. See [Avatars](#avatars). |
 | `TSA_URL` | `http://timestamp.digicert.com` | RFC 3161 timestamp authority for the PDF seal and the evidence package. Only hashes are sent. Set to `off` to disable. |
-| `PDF_SIGNING_KEY_FILE`, `PDF_SIGNING_CERT_FILE` | – | Your own certificate (PEM key, PEM certificate chain) for sealing PDFs. Without them, each installation creates a self-signed certificate. |
+| `PDF_SIGNING_KEY_FILE`, `PDF_SIGNING_CERT_FILE` | – | Your own certificate (PEM key, PEM certificate chain) for sealing PDFs. The key must be RSA 3072 or larger, or ECDSA P-384 or P-521; weaker keys are refused at start. Without them, each installation creates a self-signed RSA 3072 certificate. |
 | `ALLOW_INSECURE_WEBHOOKS` | – | Development only. Allows `http://` and private-network webhook targets. |
 
 ## Reverse proxy and HTTPS
@@ -89,7 +89,7 @@ docker compose exec signed node apps/server/src/cli.ts backup /data/backups/$(da
 
 This makes an online SQLite backup (safe while running) and copies `keys/` and `files/`. With PostgreSQL, use `pg_dump` for the database; the command still copies keys and files. With S3 storage, files stay in the bucket and are not copied.
 
-**The signing key matters.** Completed packages carry their public key, so they stay verifiable without it. But the published key at `/.well-known/signed-md-keys.json` is how others know a package came from you. If you lose `keys/`, you lose that link.
+**The signing keys matter.** Each installation has two: Ed25519 (`signing-key.pem`) and the post-quantum ML-DSA-65 (`signing-key-mldsa.pem`, created on the first start of 1.3). Completed packages carry their public keys, so they stay verifiable without them. But the published keys at `/.well-known/signed-md-keys.json` are how others know a package came from you. If you lose `keys/`, you lose that link.
 
 To restore, stop the container, put the backup back into the data volume (`signed.db`, `keys/`, `files/`), and start it again.
 
