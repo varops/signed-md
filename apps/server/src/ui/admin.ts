@@ -1246,7 +1246,7 @@ export function createAdmin(ctx: Ctx) {
         { name: "Jane Doe", avatar: await emailAvatar(ctx.config, account.config.branding.avatars, "jane@acme.example", "Jane Doe"), initials: "JD" },
         { name: "Sam Lee", avatar: await emailAvatar(ctx.config, account.config.branding.avatars, "sam@automaze.example", "Sam Lee"), initials: "SL" },
       ],
-      headline: `${myName} from ${shortCompanyName(account.name)} sent you a document to review and sign.`,
+      headline: `${myName} from ${shortCompanyName(account.name)}\nsent you a document to review and sign.`,
       button: { label: "Review document", url: "#" },
       messageBy: myName.split(/\s+/)[0],
       message: account.config.branding.email_message

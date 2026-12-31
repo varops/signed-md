@@ -61,7 +61,8 @@ describe("teams and permissions", async () => {
     const dir = join(dataDir, "outbox");
     const mail = readdirSync(dir).map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as { to: string; html: string; text: string }).find((m) => m.to === "three@client.example")!;
     // The banner names the person and the company without its legal form; the footer keeps the full name.
-    expect(mail.html).toContain("Mia Member from Acme sent you a document to review and sign.");
+    expect(mail.html).toContain("Mia Member from Acme<br>sent you a document to review and sign.");
+    expect(mail.text).toContain("Mia Member from Acme sent you a document to review and sign.");
     expect(mail.html).toContain("Sent by Acme Pty Ltd");
     expect(mail.html).toContain("Mia added this message:");
     expect(mail.text).toContain("Mia added this message:\nAny questions, just reply.");

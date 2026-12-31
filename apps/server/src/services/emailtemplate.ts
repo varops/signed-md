@@ -34,7 +34,7 @@ export interface EmailParts {
   /** True when a logo is attached inline as cid:logo@signed.md. */
   hasLogo: boolean;
   icon: "document" | "check" | "cross" | "clock" | "bell";
-  /** Short headline inside the banner. Plain text. */
+  /** Short headline inside the banner. Plain text; a line break ("\n") breaks the line in the banner only. */
   headline: string;
   button?: { label: string; url: string };
   /** Who wrote the message, as in "Ran added this message:". Shown only with a message. */
@@ -144,16 +144,16 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
     : `Sent by ${esc(p.account)} with <a href="${PRODUCT_URL}" style="color:#a8a29e;text-decoration:underline">Signed.md</a>, open-source electronic signatures. `;
 
   const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${esc(p.headline)}</title></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${esc(oneLine(p.headline))}</title></head>
 <body style="margin:0;padding:0;background:#f2f1ef">
-<div style="display:none;max-height:0;overflow:hidden">${esc(p.headline)}</div>
+<div style="display:none;max-height:0;overflow:hidden">${esc(oneLine(p.headline))}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f1ef"><tr><td align="center" style="padding:28px 12px">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:6px;overflow:hidden">
     <tr><td style="padding:26px 36px 22px">${logo}</td></tr>
     <tr><td style="padding:0 24px">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${theme.bg};border-radius:4px" bgcolor="${theme.bg}">
         <tr><td align="center" style="padding:34px 28px 10px">${badge}</td></tr>
-        <tr><td align="center" style="padding:10px 28px 26px;font:400 19px/1.45 ${FONT};color:${theme.text}">${esc(p.headline)}</td></tr>
+        <tr><td align="center" style="padding:10px 28px 26px;font:400 19px/1.45 ${FONT};color:${theme.text}">${esc(p.headline).replace(/\n/g, "<br>")}</td></tr>
         ${button}
       </table>
     </td></tr>
@@ -165,7 +165,7 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
 </body></html>`;
 
   const text = [
-    p.headline,
+    oneLine(p.headline),
     p.button ? `\n${p.button.label}: ${p.button.url}` : "",
     p.message ? `\n${p.messageBy ? `${p.messageBy} added this message:\n` : ""}${p.message}` : "",
     ...(p.paragraphs ?? []).map((x) => `\n${x}`),
@@ -177,4 +177,9 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
     .filter(Boolean)
     .join("\n");
   return { html, text };
+}
+
+/** The headline on one line, for the title, the preview text and the plain-text email. */
+function oneLine(s: string): string {
+  return s.replace(/\s*\n\s*/g, " ");
 }

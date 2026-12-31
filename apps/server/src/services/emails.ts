@@ -208,7 +208,8 @@ export async function sendEmailJob(ctx: Ctx, job: EmailJob): Promise<void> {
       msg(signer.email, subject, {
         icon: "document",
         person: sender,
-        headline: owner ? `${senderName} from ${shortCompanyName(account.name)} sent you a document to review and sign.` : `${shortCompanyName(account.name)} sent you a document to review and sign.`,
+        // Who is asking on the first line, what they ask on the second.
+        headline: `${owner ? `${senderName} from ${shortCompanyName(account.name)}` : shortCompanyName(account.name)}\nsent you a document to review and sign.`,
         button: { label: "Review document", url: link },
         messageBy: owner ? firstName(senderName) : shortCompanyName(account.name),
         message: doc.signer_message ? personalizeMessage(doc.signer_message, { name: signer.name, email: signer.email, title: doc.title }) : null,

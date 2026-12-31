@@ -13,6 +13,7 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 ### Changed
 
 - Signing email subjects lead with the document's title: "NDA – ready for your signature", "Reminder: NDA – ready for your signature" (then "2nd reminder: …"), and "NDA – expires in 24 hours" or "– expires in 1 hour" near the deadline.
+- The signing email's banner puts the sender on its own line: "Kate Bennett from VarOps", then "sent you a document to review and sign."
 - Emails carry `X-Mailgun-Track: no`, so Mailgun adds no open-tracking pixel and doesn't rewrite signing links for click tracking. Other providers ignore the header.
 
 ### Fixed
