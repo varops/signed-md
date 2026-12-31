@@ -7,6 +7,7 @@ import { apiKeyActor, createApiKey, listApiKeys } from "../src/services/auth.ts"
 import { createDocument, getDocument, listDocuments, previewDocument, revokeDocument, sendDocument } from "../src/services/documents.ts";
 import { approveTemplateVersion, createTemplate } from "../src/services/templates.ts";
 import * as team from "../src/services/team.ts";
+import { shortCompanyName } from "../src/services/emails.ts";
 import { drainJobs } from "../src/worker.ts";
 import { testContext } from "./helpers.ts";
 
@@ -50,13 +51,30 @@ describe("teams and permissions", async () => {
   });
 
   it("sends signing emails from the document's owner", async () => {
+    const before = (await updateAccount(ctx, owner, {})).name;
+    await updateAccount(ctx, owner, { name: "Acme Pty Ltd" });
     const d = await createDocument(ctx, mia, inline("three"));
-    await sendDocument(ctx, mia, d.id, { approved_revision: (await previewDocument(ctx, mia, d.id)).revision });
+    await sendDocument(ctx, mia, d.id, { approved_revision: (await previewDocument(ctx, mia, d.id)).revision, message: "Any questions, just reply." });
     await drainJobs(ctx);
+    await updateAccount(ctx, owner, { name: before });
     const dir = join(dataDir, "outbox");
-    const mail = readdirSync(dir).map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as { to: string; html: string }).find((m) => m.to === "three@client.example")!;
-    expect(mail.html).toContain("Mia Member sent you a document to review and sign.");
-    expect(mail.html).toContain("mia@x.example");
+    const mail = readdirSync(dir).map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as { to: string; html: string; text: string }).find((m) => m.to === "three@client.example")!;
+    // The banner names the person and the company without its legal form; the footer keeps the full name.
+    expect(mail.html).toContain("Mia Member from Acme sent you a document to review and sign.");
+    expect(mail.html).toContain("Sent by Acme Pty Ltd");
+    expect(mail.html).toContain("Mia added this message:");
+    expect(mail.text).toContain("Mia added this message:\nAny questions, just reply.");
+  });
+
+  it("drops the legal form from company names in banners", () => {
+    expect(shortCompanyName("VarOps LLC")).toBe("VarOps");
+    expect(shortCompanyName("Acme Pty Ltd")).toBe("Acme");
+    expect(shortCompanyName("Acme Pte. Ltd.")).toBe("Acme");
+    expect(shortCompanyName("Example, Inc.")).toBe("Example");
+    expect(shortCompanyName("Smith & Co")).toBe("Smith");
+    expect(shortCompanyName("Initech Corp")).toBe("Initech");
+    expect(shortCompanyName("Ltd")).toBe("Ltd");
+    expect(shortCompanyName("Automaze")).toBe("Automaze");
   });
 
   it("keeps template approval with owners", async () => {

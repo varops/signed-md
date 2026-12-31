@@ -23,7 +23,7 @@ import { CONTRACT_FONTS, CONTRACT_FONT_NAMES, type ContractFont } from "../servi
 import { avatarOrigin, avatarUrl, emailAvatar, initialsOf } from "../services/avatars.ts";
 import { renderEmail } from "../services/emailtemplate.ts";
 import { hostedAppLink } from "../hosted.ts";
-import { brandAttachment } from "../services/emails.ts";
+import { brandAttachment, shortCompanyName } from "../services/emails.ts";
 import { MESSAGE_VARIABLES, personalizeMessage } from "../services/messagevars.ts";
 import { type FormBody, parseSigners, parseValues, signerRows, str, valueInput } from "./forms.ts";
 import { alert, asset, avatarFigure, badge, csrfInput, empty, eventIcon, field, type H, icon, issuesList, shell, when } from "./layout.ts";
@@ -738,7 +738,7 @@ export function createAdmin(ctx: Ctx) {
             <td class="nowrap cell-meta lead">${copyValue(t.id)}</td>
             <td class="cell-meta${t.folder ? "" : " hide-sm"}">${folderCell("template", t, tplFolders, can(c.get("user"), "templates.manage"), c.get("csrf"), listUrl)}</td>
             <td class="cell-meta"><span class="m-only">Live </span>${t.approved_version ? html`v${t.approved_version}` : html`<span class="muted">none</span>`}</td>
-            <td class="cell-status"><div class="row">v${t.current_version} ${badge(t.versions[0]!.approval_status)}</div></td>
+            <td class="cell-status nowrap"><div class="row">v${t.current_version} ${badge(t.versions[0]!.approval_status)}</div></td>
             <td class="cell-meta${t.created_via === "ui" ? " hide-sm" : ""}"><span class="m-only">via </span>${t.created_via === "ui" ? "UI" : html`<span class="badge" data-variant="warning">${t.created_via.toUpperCase()}</span>`}</td></tr>`)}
         </tbody></table>`}
       </div>
@@ -1164,9 +1164,8 @@ export function createAdmin(ctx: Ctx) {
         <div class="branding-settings">
           <form method="post" action="/settings/branding/logo" enctype="multipart/form-data" class="card" aria-labelledby="logo">${csrfInput(csrf)}<header><h2 id="logo">Logo</h2><p>Shown at the top of every email and on the signing pages. PNG or JPEG, up to 300 KB. A wide logo about 400 × 80 pixels works best.</p></header>
             ${logo ? html`<div class="logo-preview"><img src="/branding/logo?v=${logo.sha256.slice(0, 8)}" alt="Current logo"></div>` : html`<p class="muted">No logo. Emails show “${account.name}” instead.</p>`}
-            <div class="row" style="margin-top:12px"><input type="file" name="logo" accept="image/png,image/jpeg" aria-label="Logo file" style="max-width:280px"><button type="submit">Upload</button></div>
+            <div class="row" style="margin-top:12px"><input type="file" name="logo" accept="image/png,image/jpeg" aria-label="Logo file" style="max-width:280px"><button type="submit">Upload</button>${logo ? html`<button type="submit" class="outline" formaction="/settings/branding/logo/remove">Remove logo</button>` : ""}</div>
           </form>
-          ${logo ? html`<form method="post" action="/settings/branding/logo/remove" class="inline" style="display:block;margin:-6px 0 18px">${csrfInput(csrf)}<button type="submit" class="outline small">Remove logo</button></form>` : ""}
           <form method="post" action="/settings/branding/look" class="card" aria-labelledby="email-banner-and-avatars">${csrfInput(csrf)}<header><h2 id="email-banner-and-avatars">Email banner and avatars</h2></header>
             <div data-field><label for="banner_color">Banner colour</label>
               <div class="row"><input type="color" id="banner_color_picker" value="${account.config.branding.banner_color}" data-sync="banner_color" aria-label="Pick banner colour" class="color-swatch">
@@ -1197,20 +1196,23 @@ export function createAdmin(ctx: Ctx) {
     requirePermission(c.get("user"), "settings.manage");
     const account = await getAccount(ctx);
     const logo = await readLogo(ctx);
+    // As a document you send: your name in the banner, your company without its legal form.
+    const me = c.get("user");
+    const myName = (me.kind === "user" && me.name) || me.label.split("@")[0]!;
     const { html: body } = renderEmail({
       account: account.name,
       branding: ctx.config.branding,
       hasLogo: logo !== null,
       bannerColor: account.config.branding.banner_color,
       icon: "document",
-      person: { name: account.name, avatar: await emailAvatar(ctx.config, account.config.branding.avatars, c.get("user").label, account.name), initials: initialsOf(account.name) },
+      person: { name: myName, avatar: await emailAvatar(ctx.config, account.config.branding.avatars, me.label, myName), initials: initialsOf(myName) },
       signers: [
         { name: "Jane Doe", avatar: await emailAvatar(ctx.config, account.config.branding.avatars, "jane@acme.example", "Jane Doe"), initials: "JD" },
         { name: "Sam Lee", avatar: await emailAvatar(ctx.config, account.config.branding.avatars, "sam@automaze.example", "Sam Lee"), initials: "SL" },
       ],
-      headline: `${account.name} sent you a document to review and sign.`,
+      headline: `${myName} from ${shortCompanyName(account.name)} sent you a document to review and sign.`,
       button: { label: "Review document", url: "#" },
-      from: { name: account.name, email: c.get("user").label },
+      messageBy: myName.split(/\s+/)[0],
       message: account.config.branding.email_message
         ? personalizeMessage(account.config.branding.email_message, { name: "Jane Doe", email: "jane@acme.example", title: "Standard services agreement" })
         : null,

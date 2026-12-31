@@ -57,6 +57,9 @@ pre { background: var(--muted); border-radius: var(--radius-medium); padding: 12
 .small { font-size: .85rem; }
 .tiny { font-size: .75rem; }
 .nowrap { white-space: nowrap; }
+.nowrap > .row { flex-wrap: nowrap; }
+/* List headings stay on one line. Contract tables (.doc) are not lists and still wrap. */
+table.stack th { white-space: nowrap; }
 .w-full { width: 100%; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; width: auto; } /* Oat's .row is a 12-column grid at 100% width */
 /* Team invite: email, role and the button in a grid, so the button lines up with (and is as tall as) the fields.

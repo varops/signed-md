@@ -37,8 +37,8 @@ export interface EmailParts {
   /** Short headline inside the banner. Plain text. */
   headline: string;
   button?: { label: string; url: string };
-  /** Sender block shown above the message. */
-  from?: { name: string; email?: string };
+  /** Who wrote the message, as in "Ran added this message:". Shown only with a message. */
+  messageBy?: string;
   /** Custom message from the sender. Plain text; line breaks kept. */
   message?: string | null;
   /** Plain-text paragraphs below the message. */
@@ -117,9 +117,7 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
        </td></tr>`
     : "";
 
-  const from = p.from
-    ? `<p style="margin:0 0 4px;font:700 15px ${FONT};color:#1c1917">${esc(p.from.name)}</p>${p.from.email ? `<p style="margin:0 0 16px;font:14px ${FONT};color:#78716c"><a href="mailto:${esc(p.from.email)}" style="color:#78716c;text-decoration:none">${esc(p.from.email)}</a></p>` : ""}`
-    : "";
+  const from = p.message && p.messageBy ? `<p style="margin:0 0 6px;font:14px ${FONT};color:#78716c">${esc(p.messageBy)} added this message:</p>` : "";
   const message = p.message
     ? `<p style="margin:0 0 18px;font:15px/1.6 ${FONT};color:#1c1917">${esc(p.message).replace(/\n/g, "<br>")}</p>`
     : "";
@@ -169,8 +167,7 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
   const text = [
     p.headline,
     p.button ? `\n${p.button.label}: ${p.button.url}` : "",
-    p.from ? `\nFrom: ${p.from.name}${p.from.email ? ` <${p.from.email}>` : ""}` : "",
-    p.message ? `\n${p.message}` : "",
+    p.message ? `\n${p.messageBy ? `${p.messageBy} added this message:\n` : ""}${p.message}` : "",
     ...(p.paragraphs ?? []).map((x) => `\n${x}`),
     p.details?.length ? "\n" + p.details.map(([k, v]) => `${k}: ${v}`).join("\n") : "",
     p.signers?.length ? `Signers: ${p.signers.map((x) => x.name).join(", ")}` : "",

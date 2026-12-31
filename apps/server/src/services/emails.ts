@@ -60,6 +60,19 @@ async function emailAssets(ctx: Ctx) {
   return { account, logo, inline };
 }
 
+/** The company name without its legal form (VarOps LLC → VarOps), for banners. Legal text keeps the full name. */
+export function shortCompanyName(name: string): string {
+  const FORMS = /[\s,&]+(llc|l\.l\.c|ltd|limited|inc|incorporated|corp|corporation|co|pty|pte|plc|gmbh|ag|sa|sas|bv|nv)\.?$/i;
+  let short = name.trim();
+  for (let next = short.replace(FORMS, ""); next !== short && next; next = short.replace(FORMS, "")) short = next;
+  return short || name;
+}
+
+/** A person's first name for friendly lines ("Ran added this message:"). */
+function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] || name;
+}
+
 async function sendInvitation(ctx: Ctx, job: EmailJob): Promise<void> {
   const inv = await ctx.db.selectFrom("invitations").selectAll().where("id", "=", job.invitation_id!).executeTakeFirst();
   if (!inv || inv.accepted_at || inv.revoked_at || !job.link) return;
@@ -74,7 +87,7 @@ async function sendInvitation(ctx: Ctx, job: EmailJob): Promise<void> {
     bannerColor: account.config.branding.banner_color,
     icon: "bell",
     person: { name: inviterName, avatar: await emailAvatar(ctx.config, account.config.branding.avatars, inviter?.email, inviterName), initials: initialsOf(inviterName) },
-    headline: `${inviterName} invited you to join ${account.name} on Signed.md.`,
+    headline: `${inviterName} invited you to join ${shortCompanyName(account.name)} on Signed.md.`,
     button: { label: "Accept invitation", url: unseal(ctx.keys.serverSecret, job.link) },
     paragraphs: [`You'll join as ${role}. Signed.md is where ${account.name} prepares and sends agreements for signature.`, "The invitation expires in 7 days."],
     security: true,
@@ -179,9 +192,9 @@ export async function sendEmailJob(ctx: Ctx, job: EmailJob): Promise<void> {
       msg(signer.email, subject, {
         icon: "document",
         person: sender,
-        headline: `${senderName} sent you a document to review and sign.`,
+        headline: owner ? `${senderName} from ${shortCompanyName(account.name)} sent you a document to review and sign.` : `${shortCompanyName(account.name)} sent you a document to review and sign.`,
         button: { label: "Review document", url: link },
-        from: { name: owner ? `${senderName} · ${account.name}` : account.name, ...(senderEmail ? { email: senderEmail } : {}) },
+        messageBy: owner ? firstName(senderName) : shortCompanyName(account.name),
         message: doc.signer_message ? personalizeMessage(doc.signer_message, { name: signer.name, email: signer.email, title: doc.title }) : null,
         // The sender's message replaces the standard line, as in familiar e-signature emails.
         paragraphs: [

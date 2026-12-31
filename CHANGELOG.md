@@ -12,8 +12,16 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 - A guide to running Signed.md on Coolify: `docs/coolify.md`, with `docker-compose.coolify.yml` for deploying every release from `main`.
 
+### Changed
+
+- Signing emails name the sender and their company, such as "Ran Aroussi from VarOps sent you a document to review and sign." Banners leave out the legal form (LLC, Ltd, Inc, Pty, Pte, GmbH and others); the footer keeps the full name.
+- The sender's message is introduced as "Ran added this message:" instead of a name and email block. Replies still go to the sender.
+
 ### Fixed
 
+- Previews keep the page's bottom margin: text no longer runs into the page number, and a list that doesn't fit continues on the next page.
+- "Remove logo" sits inside the logo card on the Branding page.
+- Table headings and the template version with its status no longer wrap.
 - An empty `SMTP_FROM` or `DATABASE_URL`, as Docker Compose passes for unset variables, now means the default. Before, an empty `SMTP_FROM` sent emails with no sender.
 
 ## [1.4.0] – 2026-12-31

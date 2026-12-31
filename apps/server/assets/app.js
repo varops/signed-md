@@ -191,17 +191,38 @@ window.smdPaginate = function (box) {
     box.append(page);
     return body;
   };
+  // A block overflows when it reaches into the bottom margin. scrollHeight leaves the padding out
+  // for boxes that don't scroll, so measure against the content box instead.
+  const overflows = (body, el) => el.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom) + 1;
   let body = fresh();
-  for (const block of blocks) {
+  const queue = [...blocks];
+  // Blocks already moved to a new page stay there, even when too tall, so this always ends.
+  const moved = new WeakSet();
+  while (queue.length) {
+    const block = queue.shift();
     body.append(block);
-    if (body.scrollHeight > body.clientHeight + 1 && body.children.length > 1) {
+    if (!overflows(body, block)) continue;
+    // A list continues on the next page: move items to a copy of the list until the rest fits.
+    if (/^[UO]L$/.test(block.tagName) && block.children.length > 1) {
+      const rest = block.cloneNode(false);
+      while (overflows(body, block) && block.children.length > 1) rest.prepend(block.lastElementChild);
+      if (!overflows(body, block)) {
+        if (block.tagName === "OL") rest.start = (block.start || 1) + block.children.length;
+        body = fresh();
+        queue.unshift(rest);
+        continue;
+      }
+      while (rest.firstElementChild) block.append(rest.firstElementChild);
+    }
+    if (body.children.length > 1 && !moved.has(block)) {
       block.remove();
       // Keep a heading with the text after it.
       const last = body.lastElementChild;
       const carry = last && /^H[1-6]$/.test(last.tagName) && body.children.length > 1 ? last : null;
       body = fresh();
       if (carry) body.append(carry);
-      body.append(block);
+      moved.add(block);
+      queue.unshift(block);
     }
   }
   const all = box.children;
