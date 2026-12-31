@@ -633,7 +633,7 @@ export async function issueToken(
   const token = randomToken(32);
   const t = now();
   // The raw token only exists sealed (in the signer row and the email job), and in the email itself.
-  const link = seal(ctx.keys.serverSecret, `${ctx.config.publicUrl}/s/${token}`);
+  const link = seal(ctx.keys.serverSecret, `${ctx.config.signingUrl}/s/${token}`);
   const reminder = emailKind === "reminder";
   const number = reminder ? Number(signer.reminders_sent) + 1 : 0;
   await trx

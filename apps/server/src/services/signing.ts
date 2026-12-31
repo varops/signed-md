@@ -282,7 +282,7 @@ export async function reviewCopy(ctx: Ctx, token: string, meta: RequestMeta): Pr
     sentAt: doc.sent_at,
     completedAt: now(),
     accountName: account.name,
-    publicUrl: ctx.config.publicUrl,
+    publicUrl: ctx.config.signingUrl,
     keyId: ctx.keys.info.kid,
     timezone: doc.timezone,
     sealedBy: "",

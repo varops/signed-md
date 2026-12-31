@@ -288,6 +288,7 @@ export function createSigningRoutes(ctx: Ctx) {
     const state = await openSigningPage(ctx, token, meta(c));
     switch (state.state) {
       case "invalid":
+        if (ctx.config.signingRedirectUrl) return c.redirect(ctx.config.signingRedirectUrl, 302);
         return c.html(message("Link not valid", "This signing link is not valid or has been replaced by a newer one. Ask the sender to resend it."), 404);
       case "revoked":
         return c.html(message("Document cancelled", `The sender cancelled “${state.title}”. You don't need to do anything.`), 410);

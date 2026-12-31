@@ -24,6 +24,12 @@ export interface S3Config {
 export interface Config {
   port: number;
   publicUrl: string;
+  /** The origin in signing and download links. Same as `publicUrl` unless SIGNING_URL is set. */
+  signingUrl: string;
+  /** True when SIGNING_URL names its own host: that host then serves only signing pages and downloads. */
+  separateSigningHost: boolean;
+  /** Where the signing host sends every other request, and signing links that aren't valid. Null answers 404. */
+  signingRedirectUrl: string | null;
   dataDir: string;
   databaseUrl: string;
   storagePath: string;
@@ -122,6 +128,24 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new ConfigError(`PUBLIC_URL must be an http(s) URL, got '${publicUrl}'`);
   }
 
+  const origin = (name: string): string | null => {
+    const raw = (env[name] ?? "").trim().replace(/\/+$/, "");
+    if (!raw) return null;
+    try {
+      const u = new URL(raw);
+      if (!["http:", "https:"].includes(u.protocol) || u.pathname !== "/" || u.search || u.hash) throw new Error();
+    } catch {
+      throw new ConfigError(`${name} must be an http(s) origin with no path, like https://sign.example.com, got '${raw}'`);
+    }
+    return raw;
+  };
+  const signingUrl = origin("SIGNING_URL") ?? publicUrl;
+  const separateSigningHost = new URL(signingUrl).host !== new URL(publicUrl).host;
+  if (signingUrl !== publicUrl && !separateSigningHost) throw new ConfigError(`SIGNING_URL must use another host than PUBLIC_URL, got '${signingUrl}'`);
+  const signingRedirectRaw = (env.SIGNING_REDIRECT_URL ?? "").trim();
+  if (signingRedirectRaw && !/^https?:\/\/[^/\s]+/.test(signingRedirectRaw)) throw new ConfigError(`SIGNING_REDIRECT_URL must be an http(s) URL, got '${signingRedirectRaw}'`);
+  if (signingRedirectRaw && !separateSigningHost) throw new ConfigError("SIGNING_REDIRECT_URL needs SIGNING_URL, on another host than PUBLIC_URL");
+
   const avatarProvider = (env.AVATAR_PROVIDER ?? "unavatar").trim().toLowerCase();
   if (avatarProvider !== "unavatar" && avatarProvider !== "gravatar") throw new ConfigError(`AVATAR_PROVIDER must be unavatar or gravatar, got '${avatarProvider}'`);
   // A domain (unavatar.io, avatars.example.com), or a full URL for local testing.
@@ -150,7 +174,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       host: env.SMTP_HOST,
       port: smtpPort,
       secure: bool(env.SMTP_SECURE, smtpPort === 465),
-      from: env.SMTP_FROM ?? `Signed.md <no-reply@${new URL(publicUrl).hostname}>`,
+      // Signers see the sender address, so it uses the signing host, never the admin one.
+      from: env.SMTP_FROM ?? `Signed.md <no-reply@${new URL(signingUrl).hostname}>`,
     };
     if (env.SMTP_USER) smtp.user = env.SMTP_USER;
     if (env.SMTP_PASS) smtp.pass = env.SMTP_PASS;
@@ -216,6 +241,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port,
     publicUrl,
+    signingUrl,
+    separateSigningHost,
+    signingRedirectUrl: signingRedirectRaw || null,
     dataDir,
     databaseUrl: env.DATABASE_URL ?? `sqlite://${join(dataDir, "signed.db")}`,
     storagePath: resolve(env.STORAGE_PATH ?? join(dataDir, "files")),

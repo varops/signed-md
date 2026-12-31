@@ -105,7 +105,7 @@ export async function finalizeDocument(ctx: Ctx, documentId: string): Promise<vo
     font: fontOf(doc.font),
     completedAt: doc.completed_at ?? finalizedAt,
     accountName: account.name,
-    publicUrl: ctx.config.publicUrl,
+    publicUrl: ctx.config.signingUrl,
     keyId: ctx.keys.info.kid,
     timezone: doc.timezone,
   });
@@ -116,7 +116,7 @@ export async function finalizeDocument(ctx: Ctx, documentId: string): Promise<vo
   else {
     const sealed = await signPdf(rendered!, identity, {
       reason: "All parties signed this document electronically with Signed.md",
-      location: new URL(ctx.config.publicUrl).host,
+      location: new URL(ctx.config.signingUrl).host,
       name: account.name,
       contactInfo: owner?.email ?? "",
       signingTime: new Date(),
@@ -248,7 +248,7 @@ export async function finalizeDocument(ctx: Ctx, documentId: string): Promise<vo
 export function downloadLink(ctx: Ctx, artifactId: string, ttlSeconds: number): { url: string; expires_at: string } {
   const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
   const sig = hmacHex(ctx.keys.serverSecret, `download:${artifactId}:${exp}`);
-  return { url: `${ctx.config.publicUrl}/download/${artifactId}?exp=${exp}&sig=${sig}`, expires_at: new Date(exp * 1000).toISOString() };
+  return { url: `${ctx.config.signingUrl}/download/${artifactId}?exp=${exp}&sig=${sig}`, expires_at: new Date(exp * 1000).toISOString() };
 }
 
 export function checkDownloadSignature(ctx: Ctx, artifactId: string, exp: string, sig: string): boolean {

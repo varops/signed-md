@@ -6,6 +6,10 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+### Added
+
+- A separate signing domain. Set `SIGNING_URL` (such as `https://sign.example.com`) to send signers to another domain than your admin app on `PUBLIC_URL`. The signing domain serves only signing pages and downloads. Everything else, and signing links that aren't valid, goes to `SIGNING_REDIRECT_URL` (such as `https://example.com`), or gets 404 without it. Emails to signers, signed PDFs and evidence packages name only the signing domain. See "A separate signing domain" in `docs/self-hosting.md`.
+
 ## [1.3.0] – 2026-12-03
 
 Evidence packages now carry a post-quantum signature, after the December 2026 guidance from CISA, the NSA and the ONCD on moving away from elliptic-curve and RSA cryptography.

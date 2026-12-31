@@ -37,6 +37,8 @@ All settings are environment variables. Invalid values stop the server at start 
 | Variable | Default | Meaning |
 |---|---|---|
 | `PUBLIC_URL` | `http://localhost:3000` | The URL people use. Signing links, download links, and webhooks use it. Set it to your `https://` address. |
+| `SIGNING_URL` | `PUBLIC_URL` | Send signers to another domain than the one you use, such as `https://sign.example.com`. Signing links, download links and the default email sender use it. See [A separate signing domain](#a-separate-signing-domain). |
+| `SIGNING_REDIRECT_URL` | – | Where the signing domain sends every other request, such as `https://example.com`. Without it, those requests get 404. Needs `SIGNING_URL`. |
 | `PORT` | `3000` | HTTP port. |
 | `DATA_DIR` | `/data` in Docker, `./.data` otherwise | Database, signing keys, files, and the outbox. Back this up. |
 | `DATABASE_URL` | `sqlite://$DATA_DIR/signed.db` | `sqlite:///path/file.db` or `postgres://user:pass@host:5432/db`. |
@@ -74,6 +76,33 @@ sign.example.com {
   reverse_proxy localhost:3000
 }
 ```
+
+## A separate signing domain
+
+Signers often open the bare domain from their signing link to check who sent it. To keep your admin app out of sight, give signers their own domain:
+
+```text
+PUBLIC_URL=https://sign-admin.example.com
+SIGNING_URL=https://sign.example.com
+SIGNING_REDIRECT_URL=https://example.com
+```
+
+Point both domains at the same Signed.md. Your proxy must pass the `Host` header through, as Caddy and nginx's `proxy_set_header Host $host` do.
+
+- `PUBLIC_URL` serves everything: the admin app, the REST API, MCP, and signing pages.
+- `SIGNING_URL` serves only signing pages, download links, and the files they load (fonts, styles, your logo), plus `/health` and the public keys. Every other request, and every signing link that isn't valid, is redirected to `SIGNING_REDIRECT_URL`.
+- Emails to signers, the signed PDF and the evidence package name only the signing domain. Emails to you and your team still link to the admin app.
+- If you set `SMTP_FROM`, use an address on a domain you don't mind signers seeing.
+
+Caddy example:
+
+```text
+sign-admin.example.com, sign.example.com {
+  reverse_proxy localhost:3000
+}
+```
+
+Links sent before the change keep their old domain. If you move an existing `PUBLIC_URL` to `SIGNING_URL`, those links keep working.
 
 ## PostgreSQL
 

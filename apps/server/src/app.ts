@@ -116,6 +116,18 @@ export function createApp(ctx: Ctx) {
 
   app.onError((e, c) => errorResponse(c, e));
 
+  // SIGNING_URL on its own host: that host serves signing pages, downloads and what they load, and
+  // sends everything else away, so a signer who opens the bare domain never finds the admin app.
+  // PUBLIC_URL still serves everything. The proxy must pass the Host header through.
+  if (ctx.config.separateSigningHost) {
+    const signingHost = new URL(ctx.config.signingUrl).host.toLowerCase();
+    const SIGNING_PATHS = /^\/(s\/[^/]+(\/(review\.pdf|start|decline))?|download\/[^/]+|assets\/.+|branding\/logo|apple-touch-icon\.png|health|\.well-known\/signed-md-keys\.json)$/;
+    app.use("*", async (c, next) => {
+      if ((c.req.header("host") ?? "").toLowerCase() !== signingHost || SIGNING_PATHS.test(c.req.path)) return next();
+      return ctx.config.signingRedirectUrl ? c.redirect(ctx.config.signingRedirectUrl, 302) : c.text("Not found", 404);
+    });
+  }
+
   // ACTIVE=false (hosted service, after an account is closed): no logins, no API or MCP, and no
   // signing links. Health, public keys and static assets still answer. Not documented on purpose:
   // self-hosters never need it.
