@@ -6,6 +6,10 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+### Added
+
+- A guide to running Signed.md on Coolify: `docs/coolify.md`.
+
 ## [1.4.0] – 2026-12-31
 
 ### Added

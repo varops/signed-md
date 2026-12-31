@@ -249,6 +249,7 @@ examples           sample templates
 - [Technical specification](docs/spec.md)
 - [REST, MCP and agent skills](docs/integrations.md)
 - [Self-hosting](docs/self-hosting.md)
+- [Running on Coolify](docs/coolify.md)
 - [Legal compatibility](docs/legal.md)
 - [Changelog](CHANGELOG.md)
 

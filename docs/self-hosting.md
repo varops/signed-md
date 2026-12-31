@@ -2,6 +2,8 @@
 
 Signed.md runs as one container with one data volume. It needs no other services. SMTP is optional.
 
+On Coolify? Follow [Running Signed.md on Coolify](coolify.md).
+
 ## Quick start
 
 ```bash
