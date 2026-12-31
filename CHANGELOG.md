@@ -6,6 +6,8 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+## [1.4.2] – 2026-12-31
+
 ### Changed
 
 - Signing emails name the sender and their company, such as "Ran Aroussi from VarOps sent you a document to review and sign." Banners leave out the legal form (LLC, Ltd, Inc, Pty, Pte, GmbH and others); the footer keeps the full name.
