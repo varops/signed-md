@@ -12,6 +12,7 @@ import { emailAvatar, initialsOf } from "./avatars.ts";
 import { downloadLink, slug } from "./finalize.ts";
 import type { MailAttachment, MailMessage } from "./mail.ts";
 import { personalizeMessage } from "./messagevars.ts";
+import { readProfilePictureByEmail } from "./profilepictures.ts";
 
 export interface EmailJob {
   kind: "signing_request" | "reminder" | "last_signer" | "revoked" | "declined" | "expired" | "completed" | "completed_sender" | "invitation" | "password_reset";
@@ -68,6 +69,18 @@ export function shortCompanyName(name: string): string {
   return short || name;
 }
 
+/**
+ * A person's picture for an email: their uploaded profile picture as an inline image (added to
+ * `inline`), or else the avatar provider's, or null for initials.
+ */
+async function pictureFor(ctx: Ctx, inline: MailAttachment[], enabled: boolean, email: string | null | undefined, name: string): Promise<string | null> {
+  const pic = await readProfilePictureByEmail(ctx, email);
+  if (!pic) return emailAvatar(ctx.config, enabled, email, name);
+  const cid = `avatar-${pic.sha256.slice(0, 12)}@signed.md`;
+  if (!inline.some((a) => a.cid === cid)) inline.push({ filename: `avatar.${pic.contentType === "image/png" ? "png" : "jpg"}`, content: pic.data, contentType: pic.contentType, cid });
+  return `cid:${cid}`;
+}
+
 /** A person's first name for friendly lines ("Ran added this message:"). */
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] || name;
@@ -86,7 +99,7 @@ async function sendInvitation(ctx: Ctx, job: EmailJob): Promise<void> {
     hasLogo: logo !== null,
     bannerColor: account.config.branding.banner_color,
     icon: "bell",
-    person: { name: inviterName, avatar: await emailAvatar(ctx.config, account.config.branding.avatars, inviter?.email, inviterName), initials: initialsOf(inviterName) },
+    person: { name: inviterName, avatar: await pictureFor(ctx, inline, account.config.branding.avatars, inviter?.email, inviterName), initials: initialsOf(inviterName) },
     headline: `${inviterName} invited you to join ${shortCompanyName(account.name)} on Signed.md.`,
     button: { label: "Accept invitation", url: unseal(ctx.keys.serverSecret, job.link) },
     paragraphs: [`You'll join as ${role}. Signed.md is where ${account.name} prepares and sends agreements for signature.`, "The invitation expires in 7 days."],
@@ -147,7 +160,7 @@ export async function sendEmailJob(ctx: Ctx, job: EmailJob): Promise<void> {
   const messages: MailMessage[] = [];
 
   const branding = account.config.branding;
-  const person = async (name: string, email: string | null | undefined): Promise<Person> => ({ name, avatar: await emailAvatar(ctx.config, branding.avatars, email, name), initials: initialsOf(name) });
+  const person = async (name: string, email: string | null | undefined): Promise<Person> => ({ name, avatar: await pictureFor(ctx, inline, branding.avatars, email, name), initials: initialsOf(name) });
   const sender = await person(senderName, senderEmail);
   const signerPeople = await Promise.all(signers.map((s) => person(s.name, s.email)));
 
@@ -186,9 +199,12 @@ export async function sendEmailJob(ctx: Ctx, job: EmailJob): Promise<void> {
       const newLink = reminder && job.new_link !== false;
       const hours = reminder && doc.expires_at ? job.expires_in_hours : undefined;
       const left = hours === undefined ? "" : hours === 1 ? "1 hour" : `${hours} hours`;
-      const subject = reminder
-        ? `${reminderLabel(job.reminder ?? 1)}: Please sign: ${doc.title}${left ? ` – expires in ${left}` : ""}`
-        : `Please sign: ${doc.title}`;
+      // The deadline reminders (24 hours, 1 hour) say how long is left; the others are numbered.
+      const subject = left
+        ? `${doc.title} – expires in ${left}`
+        : reminder
+          ? `${reminderLabel(job.reminder ?? 1)}: ${doc.title} – ready for your signature`
+          : `${doc.title} – ready for your signature`;
       msg(signer.email, subject, {
         icon: "document",
         person: sender,

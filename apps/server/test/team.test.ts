@@ -8,6 +8,7 @@ import { createDocument, getDocument, listDocuments, previewDocument, revokeDocu
 import { approveTemplateVersion, createTemplate } from "../src/services/templates.ts";
 import * as team from "../src/services/team.ts";
 import { shortCompanyName } from "../src/services/emails.ts";
+import { profilePictureUrl, readProfilePicture, removeProfilePicture, setProfilePicture } from "../src/services/profilepictures.ts";
 import { drainJobs } from "../src/worker.ts";
 import { testContext } from "./helpers.ts";
 
@@ -64,6 +65,27 @@ describe("teams and permissions", async () => {
     expect(mail.html).toContain("Sent by Acme Pty Ltd");
     expect(mail.html).toContain("Mia added this message:");
     expect(mail.text).toContain("Mia added this message:\nAny questions, just reply.");
+  });
+
+  it("uses an uploaded profile picture in emails and the app", async () => {
+    // Only the file header is checked, so a PNG signature with some bytes is enough here.
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new TextEncoder().encode("mia-picture")]);
+    await expect(setProfilePicture(ctx, mia, new TextEncoder().encode("<svg></svg>"))).rejects.toMatchObject({ code: "INVALID_REQUEST" });
+    await setProfilePicture(ctx, mia, png);
+    expect(profilePictureUrl(ctx, "MIA@x.example")).toMatch(/^\/avatars\/usr_[^?]+\?v=[0-9a-f]{8}$/);
+    expect((await readProfilePicture(ctx, mia.id))!.contentType).toBe("image/png");
+
+    const d = await createDocument(ctx, mia, inline("pic"));
+    await sendDocument(ctx, mia, d.id, { approved_revision: (await previewDocument(ctx, mia, d.id)).revision });
+    await drainJobs(ctx);
+    const dir = join(dataDir, "outbox");
+    const mail = readdirSync(dir).map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as { to: string; html: string }).find((m) => m.to === "pic@client.example")!;
+    // Sent inside the email, not linked: the outbox shows inline images as data URLs.
+    expect(mail.html).toContain(`data:image/png;base64,${Buffer.from(png).toString("base64")}`);
+
+    await removeProfilePicture(ctx, mia);
+    expect(profilePictureUrl(ctx, "mia@x.example")).toBeNull();
+    expect(await readProfilePicture(ctx, mia.id)).toBeNull();
   });
 
   it("drops the legal form from company names in banners", () => {

@@ -24,6 +24,7 @@ import { avatarOrigin, avatarUrl, emailAvatar, initialsOf } from "../services/av
 import { renderEmail } from "../services/emailtemplate.ts";
 import { hostedAppLink } from "../hosted.ts";
 import { brandAttachment, shortCompanyName } from "../services/emails.ts";
+import { profilePictureUrl, readProfilePicture, readProfilePictureByEmail, refreshProfilePictures, removeProfilePicture, setProfilePicture } from "../services/profilepictures.ts";
 import { MESSAGE_VARIABLES, personalizeMessage } from "../services/messagevars.ts";
 import { type FormBody, parseSigners, parseValues, signerRows, str, valueInput } from "./forms.ts";
 import { alert, asset, avatarFigure, badge, csrfInput, empty, eventIcon, field, type H, icon, issuesList, shell, when } from "./layout.ts";
@@ -49,6 +50,8 @@ const MESSAGES: Record<string, ["ok" | "bad" | "warn" | "info", string]> = {
   profile: ["ok", "Profile saved."],
   logo: ["ok", "Logo updated."],
   nologo: ["ok", "Logo removed."],
+  picture: ["ok", "Profile picture updated."],
+  nopicture: ["ok", "Profile picture removed."],
 };
 
 const EXAMPLE_TEMPLATE = `---
@@ -102,7 +105,7 @@ export function createAdmin(ctx: Ctx) {
   /** Editors and document pages use the whole width of the window. */
   const FULL = { full: true };
   const page = async (c: Context<Env>, title: string, active: string, body: H, extra?: { kind: "ok" | "bad" | "warn" | "info"; text: string } | null, opts: { full?: boolean } = {}) =>
-    c.html(shell({ title, usage: can(c.get("user"), "documents.create") ? await remaining(ctx) : null, user: { email: c.get("user").label, name: c.get("user").name, role: c.get("user").role, theme: c.get("user").theme ?? "system", avatar: ctx.config.hosted ? avatarUrl(ctx.config, true, c.get("user").label, c.get("user").name) : null }, csrf: c.get("csrf"), active, flash: extra ?? flash(c), full: opts.full, collapsed: getCookie(c, "smd_sidebar") === "collapsed" }, body));
+    c.html(shell({ title, usage: can(c.get("user"), "documents.create") ? await remaining(ctx) : null, user: { email: c.get("user").label, name: c.get("user").name, role: c.get("user").role, theme: c.get("user").theme ?? "system", avatar: profilePictureUrl(ctx, c.get("user").label) ?? (ctx.config.hosted ? avatarUrl(ctx.config, true, c.get("user").label, c.get("user").name) : null) }, csrf: c.get("csrf"), active, flash: extra ?? flash(c), full: opts.full, collapsed: getCookie(c, "smd_sidebar") === "collapsed" }, body));
 
   // Login cookie: renewed for another hour on every page visit. COOKIE_DOMAIN shares it with
   // subdomains (the hosted service uses .signed.md, so app.signed.md can log people in).
@@ -223,7 +226,18 @@ export function createAdmin(ctx: Ctx) {
     c.set("user", user);
     c.set("csrf", csrf);
     setSession(c, sessionCookie(ctx, user.label));
+    await refreshProfilePictures(ctx);
     await next();
+  });
+
+  // Uploaded profile pictures, for signed-in people only. The ?v= in links changes with the picture.
+  app.get("/avatars/:id", async (c) => {
+    const pic = await readProfilePicture(ctx, c.req.param("id"));
+    if (!pic) return c.notFound();
+    c.header("content-type", pic.contentType);
+    c.header("cache-control", "private, max-age=86400");
+    c.header("x-content-type-options", "nosniff");
+    return c.body(new Uint8Array(pic.data));
   });
 
   app.post("/logout", async (c) => {
@@ -904,6 +918,11 @@ export function createAdmin(ctx: Ctx) {
         <button type="submit">Save</button>
       </form>
 
+      <form method="post" action="/settings/picture" enctype="multipart/form-data" class="card" aria-labelledby="picture-title">${csrfInput(csrf)}<header><h2 id="picture-title">Profile picture</h2><p>Shown to signers in your emails and to your team in this app${account.config.branding.avatars ? html`, instead of a picture from ${ctx.config.avatarProvider === "gravatar" ? "Gravatar" : "unavatar.io"}` : ""}. It stays on this server. PNG or JPEG, up to 300 KB. A square picture about 256 × 256 pixels works best.</p></header>
+        <div class="row" style="gap:16px;align-items:center">${avatarFigure(user.name, profilePictureUrl(ctx, user.label) ?? avatarUrl(ctx.config, account.config.branding.avatars, user.label, user.name), "large")}
+          <input type="file" name="picture" accept="image/png,image/jpeg" aria-label="Picture file" style="max-width:280px"><button type="submit">Upload</button>${profilePictureUrl(ctx, user.label) ? html`<button type="submit" class="outline" formaction="/settings/picture/remove">Remove picture</button>` : ""}</div>
+      </form>
+
       <form method="post" action="/settings/theme" class="card" aria-labelledby="theme-title" data-theme-form>${csrfInput(csrf)}<header><h2 id="theme-title">Theme</h2></header>
         <fieldset aria-describedby="theme-hint"><legend class="sr-only">Theme</legend>
           <div class="row" style="gap:10px">${(["system", "light", "dark"] as const).map((t) => html`<label class="font-choice"><input type="radio" name="theme" value="${t}" ${(user.theme ?? "system") === t ? "checked" : ""}> ${{ system: "System", light: "Light", dark: "Dark" }[t]}</label>`)}</div>
@@ -1032,6 +1051,22 @@ export function createAdmin(ctx: Ctx) {
       if (!(e instanceof SignedError)) throw e;
       return page(c, "Settings", "settings", html`${alert("bad", html`${e.message}`)}<a class="button outline" href="/settings">Back</a>`);
     }
+  });
+  app.post("/settings/picture", async (c) => {
+    const b = (await c.req.parseBody()) as FormBody;
+    try {
+      const file = b.picture;
+      if (!(file instanceof File)) throw new SignedError("INVALID_REQUEST", "Choose a picture to upload");
+      await setProfilePicture(ctx, c.get("user"), new Uint8Array(await file.arrayBuffer()));
+      return c.redirect("/settings?msg=picture");
+    } catch (e) {
+      if (!(e instanceof SignedError)) throw e;
+      return page(c, "Settings", "settings", html`${alert("bad", html`${e.message}`)}<a class="button outline" href="/settings">Back</a>`);
+    }
+  });
+  app.post("/settings/picture/remove", async (c) => {
+    await removeProfilePicture(ctx, c.get("user"));
+    return c.redirect("/settings?msg=nopicture");
   });
   app.post("/settings/password", async (c) => {
     const b = (await c.req.parseBody()) as FormBody;
@@ -1171,7 +1206,7 @@ export function createAdmin(ctx: Ctx) {
               <div class="row"><input type="color" id="banner_color_picker" value="${account.config.branding.banner_color}" data-sync="banner_color" aria-label="Pick banner colour" class="color-swatch">
               <input type="text" id="banner_color" name="banner_color" value="${account.config.branding.banner_color}" pattern="#[0-9a-fA-F]{6}" aria-describedby="banner-hint" style="max-width:130px" class="mono"></div>
               <small data-hint id="banner-hint">Text and button colours adjust automatically for contrast.</small></div>
-            <label class="check"><input type="checkbox" name="avatars" ${account.config.branding.avatars ? "checked" : ""}> <span>Show avatars in emails and in this app<br><span class="tiny muted">Pictures come from ${ctx.config.avatarProvider === "gravatar" ? "Gravatar" : "unavatar.io"}${!["https://unavatar.io", "https://gravatar.com/avatar"].includes(ctx.config.avatarBaseUrl) ? html` through <code>${new URL(ctx.config.avatarBaseUrl).host}</code>` : ""}. This shares ${ctx.config.avatarProvider === "gravatar" ? "a hash of each email address" : "email addresses"} with that service, and email clients load the pictures from it. Without a picture, initials are shown.</span></span></label>
+            <label class="check"><input type="checkbox" name="avatars" ${account.config.branding.avatars ? "checked" : ""}> <span>Show avatars in emails and in this app<br><span class="tiny muted">Pictures come from ${ctx.config.avatarProvider === "gravatar" ? "Gravatar" : "unavatar.io"}${!["https://unavatar.io", "https://gravatar.com/avatar"].includes(ctx.config.avatarBaseUrl) ? html` through <code>${new URL(ctx.config.avatarBaseUrl).host}</code>` : ""}. This shares ${ctx.config.avatarProvider === "gravatar" ? "a hash of each email address" : "email addresses"} with that service, and email clients load the pictures from it. Without a picture, initials are shown. Pictures people upload in Settings are always shown and stay on this server.</span></span></label>
             ${ctx.config.hosted
               ? html`<label class="check"><input type="checkbox" ${ctx.config.branding ? "checked" : ""} disabled> <span>Show “Powered by Signed.md” in emails and on signing pages<br><span class="tiny muted">${ctx.config.branding ? html`Included on your plan. <a class="text-link" href="${hostedAppLink("/billing")}">Upgrade</a> to remove it.` : "Removed on your plan."}</span></span></label>`
               : ""}
@@ -1199,13 +1234,14 @@ export function createAdmin(ctx: Ctx) {
     // As a document you send: your name in the banner, your company without its legal form.
     const me = c.get("user");
     const myName = (me.kind === "user" && me.name) || me.label.split("@")[0]!;
+    const myPicture = await readProfilePictureByEmail(ctx, me.label);
     const { html: body } = renderEmail({
       account: account.name,
       branding: ctx.config.branding,
       hasLogo: logo !== null,
       bannerColor: account.config.branding.banner_color,
       icon: "document",
-      person: { name: myName, avatar: await emailAvatar(ctx.config, account.config.branding.avatars, me.label, myName), initials: initialsOf(myName) },
+      person: { name: myName, avatar: myPicture ? `data:${myPicture.contentType};base64,${myPicture.data.toString("base64")}` : await emailAvatar(ctx.config, account.config.branding.avatars, me.label, myName), initials: initialsOf(myName) },
       signers: [
         { name: "Jane Doe", avatar: await emailAvatar(ctx.config, account.config.branding.avatars, "jane@acme.example", "Jane Doe"), initials: "JD" },
         { name: "Sam Lee", avatar: await emailAvatar(ctx.config, account.config.branding.avatars, "sam@automaze.example", "Sam Lee"), initials: "SL" },
@@ -1306,7 +1342,7 @@ export function createAdmin(ctx: Ctx) {
 
 /** Avatar: initials, with the picture on top when there is one (app.js drops a picture that fails). */
 function avatar(ctx: Ctx, enabled: boolean, name: string, email: string, size: "small" | "" = "", tooltip?: string): H {
-  return avatarFigure(name, avatarUrl(ctx.config, enabled, email, name), size, tooltip);
+  return avatarFigure(name, profilePictureUrl(ctx, email) ?? avatarUrl(ctx.config, enabled, email, name), size, tooltip);
 }
 
 /** "Name (email)" for a signer's tooltip. A draft may not have them yet, so fall back to the signer's key. */

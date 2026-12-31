@@ -204,6 +204,8 @@ Avatars are off by default. When you turn them on (Settings → Branding), email
 
 People's browsers and email clients load the pictures. Before sending an email, Signed.md also checks once a day per address that a picture exists, so emails never show a broken image.
 
+People on your team can also upload their own picture in Settings (PNG or JPEG, up to 300 KB). It is stored with your other files, shown only to people who are logged in, and sent inside emails rather than linked, so no outside service sees it. An uploaded picture comes before the provider's, and shows even when avatars are off.
+
 To cache avatars, or to keep signers' IP addresses away from the provider, put a CDN pull zone in front of it (for example Bunny, Cloudflare or CloudFront):
 
 1. Create a pull zone with origin `https://unavatar.io` or `https://gravatar.com`.

@@ -359,6 +359,13 @@ const m012: Migration = {
   },
 };
 
+const m013: Migration = {
+  async up(db: Kysely<any>) {
+    await db.schema.alterTable("users").addColumn("avatar_path", "text").execute();
+    await db.schema.alterTable("users").addColumn("avatar_sha256", "text").execute();
+  },
+};
+
 export const migrations: Record<string, Migration> = {
   "001_initial": m001,
   "002_signer_message": m002,
@@ -372,6 +379,7 @@ export const migrations: Record<string, Migration> = {
   "010_deadline_reminders": m010,
   "011_send_approval": m011,
   "012_review_hold": m012,
+  "013_user_avatar": m013,
 };
 
 export const migrationProvider: MigrationProvider = {

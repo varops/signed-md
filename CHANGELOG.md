@@ -6,6 +6,15 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+### Added
+
+- Profile pictures. Anyone on the team can upload a picture in Settings (PNG or JPEG, up to 300 KB) for when unavatar or Gravatar has none. It is shown in the app and sent inside signing emails, so no outside service sees it. It comes before the provider's picture, and shows even when avatars are off.
+
+### Changed
+
+- Signing email subjects lead with the document's title: "NDA – ready for your signature", "Reminder: NDA – ready for your signature" (then "2nd reminder: …"), and "NDA – expires in 24 hours" or "– expires in 1 hour" near the deadline.
+- Emails carry `X-Mailgun-Track: no`, so Mailgun adds no open-tracking pixel and doesn't rewrite signing links for click tracking. Other providers ignore the header.
+
 ### Fixed
 
 - Email gives up after 15 seconds when the SMTP server doesn't answer, instead of 2 minutes. `cli.ts test-email` says which host and port it is trying, and when nothing answers, that the server's host may block the port (many cloud hosts block 587 on new servers; try 2525).

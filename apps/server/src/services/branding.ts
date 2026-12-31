@@ -9,7 +9,7 @@ import { checkMessageVariables } from "./messagevars.ts";
 const MAX_LOGO_BYTES = 300_000;
 
 /** PNG or JPEG only: they work in every email client, and unlike SVG they cannot carry scripts. */
-function sniff(bytes: Uint8Array): "image/png" | "image/jpeg" | null {
+export function sniffImage(bytes: Uint8Array): "image/png" | "image/jpeg" | null {
   if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
   if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   return null;
@@ -19,7 +19,7 @@ export async function setLogo(ctx: Ctx, actor: Actor, bytes: Uint8Array): Promis
   requirePermission(actor, "settings.manage");
   if (bytes.length === 0) throw new SignedError("INVALID_REQUEST", "Choose a logo file to upload");
   if (bytes.length > MAX_LOGO_BYTES) throw new SignedError("INVALID_REQUEST", "The logo must be at most 300 KB");
-  const type = sniff(bytes);
+  const type = sniffImage(bytes);
   if (!type) throw new SignedError("INVALID_REQUEST", "The logo must be a PNG or JPEG image");
   const hash = sha256(bytes);
   // Each logo gets its own file. Old files are kept, never deleted.

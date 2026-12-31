@@ -59,6 +59,8 @@ const AUDIT_TYPES: Record<string, (d: Record<string, unknown>) => string> = {
   "team.role_changed": (d) => `changed ${d.email}'s role from ${d.from} to ${d.to}`,
   "team.deactivated": (d) => `deactivated ${d.email}`,
   "team.reactivated": (d) => `reactivated ${d.email}`,
+  "profile.picture_changed": () => "changed their profile picture",
+  "profile.picture_removed": () => "removed their profile picture",
   "settings.updated": (d) => `updated settings (${(d.sections as string[] | undefined)?.join(", ") ?? "account"})`,
   "apikey.created": (d) => `created API key “${d.label}”`,
   "apikey.revoked": (d) => `revoked API key “${d.label}”`,

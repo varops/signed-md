@@ -32,10 +32,10 @@ export function addBusinessDays(from: Date, days: number, timeZone: string): Dat
   return new Date(at);
 }
 
-/** "REMINDER", "2ND REMINDER", "3RD REMINDER", "4TH REMINDER", ... for the nth reminder (1-based). */
+/** "Reminder", "2nd reminder", "3rd reminder", "4th reminder", ... for the nth reminder (1-based). */
 export function reminderLabel(n: number): string {
-  if (n <= 1) return "REMINDER";
+  if (n <= 1) return "Reminder";
   const tens = n % 100;
-  const suffix = tens >= 11 && tens <= 13 ? "TH" : ({ 1: "ST", 2: "ND", 3: "RD" } as Record<number, string>)[n % 10] ?? "TH";
-  return `${n}${suffix} REMINDER`;
+  const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix} reminder`;
 }

@@ -27,15 +27,15 @@ describe("business days", () => {
 
   it("number reminder subjects", () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(reminderLabel)).toEqual([
-      "REMINDER",
-      "2ND REMINDER",
-      "3RD REMINDER",
-      "4TH REMINDER",
-      "11TH REMINDER",
-      "12TH REMINDER",
-      "13TH REMINDER",
-      "21ST REMINDER",
-      "22ND REMINDER",
+      "Reminder",
+      "2nd reminder",
+      "3rd reminder",
+      "4th reminder",
+      "11th reminder",
+      "12th reminder",
+      "13th reminder",
+      "21st reminder",
+      "22nd reminder",
     ]);
   });
 });
@@ -49,8 +49,10 @@ describe("automatic reminders", async () => {
       .map((f) => JSON.parse(readFileSync(join(dataDir, "outbox", f), "utf8")) as { to: string; subject: string; text: string; created_at: string })
       .filter((m) => m.to === to)
       .sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const lastReminder = (to: string) => mails(to).filter((m) => m.subject.includes("REMINDER")).at(-1)!;
-  const reminders = (to: string) => mails(to).filter((m) => m.subject.includes("REMINDER")).length;
+  // Numbered reminders say "reminder:"; the 24-hour and 1-hour ones say how long is left.
+  const isReminder = (subject: string) => /reminder:|expires in/i.test(subject);
+  const lastReminder = (to: string) => mails(to).filter((m) => isReminder(m.subject)).at(-1)!;
+  const reminders = (to: string) => mails(to).filter((m) => isReminder(m.subject)).length;
   const linkIn = (text: string) => /\/s\/([A-Za-z0-9_-]+)/.exec(text)![1]!;
 
   async function sentDocument(email: string, extra: { reminders?: boolean; signers?: { key: string; name: string; email: string; order?: number }[] } = {}) {
@@ -82,7 +84,7 @@ describe("automatic reminders", async () => {
     await drainJobs(ctx);
     let m = mails("r1@client.example");
     expect(m).toHaveLength(2);
-    expect(m[1]!.subject).toBe("REMINDER: Please sign: NDA");
+    expect(m[1]!.subject).toBe("Reminder: NDA – ready for your signature");
     expect(linkIn(m[1]!.text)).toBe(link);
     expect(m[1]!.text).not.toContain("This is a new link");
 
@@ -91,7 +93,7 @@ describe("automatic reminders", async () => {
     expect(await sendReminders(ctx, at("2026-11-10T10:00:00Z"))).toBe(1);
     await drainJobs(ctx);
     m = mails("r1@client.example");
-    expect(m[2]!.subject).toBe("2ND REMINDER: Please sign: NDA");
+    expect(m[2]!.subject).toBe("2nd reminder: NDA – ready for your signature");
     expect(linkIn(m[2]!.text)).toBe(link);
 
     // The first email's link still works.
@@ -121,7 +123,7 @@ describe("automatic reminders", async () => {
     await resendToSigner(ctx, user, doc.id, "a");
     await drainJobs(ctx);
     const resent = mails("man@client.example")[1]!;
-    expect(resent.subject).toBe("REMINDER: Please sign: NDA");
+    expect(resent.subject).toBe("Reminder: NDA – ready for your signature");
     expect(resent.text).toContain("This is a new link");
     const fresh = linkIn(resent.text);
     expect(fresh).not.toBe(original);
@@ -138,7 +140,7 @@ describe("automatic reminders", async () => {
     await drainJobs(ctx);
     expect(reminders("man@client.example")).toBe(2);
     const next = mails("man@client.example")[2]!;
-    expect(next.subject).toBe("2ND REMINDER: Please sign: NDA");
+    expect(next.subject).toBe("2nd reminder: NDA – ready for your signature");
     expect(linkIn(next.text)).toBe(fresh);
   });
 
@@ -192,7 +194,7 @@ describe("automatic reminders", async () => {
     expect(await sendReminders(ctx, at("2026-11-05T10:00:00Z"))).toBeGreaterThanOrEqual(1);
     await drainJobs(ctx);
     const reminder = mails("old@client.example")[1]!;
-    expect(reminder.subject).toBe("REMINDER: Please sign: NDA");
+    expect(reminder.subject).toBe("Reminder: NDA – ready for your signature");
     expect(reminder.text).toContain("This is a new link");
     expect(linkIn(reminder.text)).not.toBe(original);
   });
@@ -227,18 +229,18 @@ describe("automatic reminders", async () => {
       expect(reminders("dl@client.example")).toBe(2);
       await send("2026-11-15T17:00:00Z"); // Sunday: 24 hours before
       await send("2026-11-15T17:30:00Z");
-      let m = mails("dl@client.example").filter((x) => x.subject.includes("REMINDER"));
+      let m = mails("dl@client.example").filter((x) => isReminder(x.subject));
       expect(m).toHaveLength(3);
-      expect(m[2]!.subject).toBe("3RD REMINDER: Please sign: NDA – expires in 24 hours");
+      expect(m[2]!.subject).toBe("NDA – expires in 24 hours");
       expect(m[2]!.text).toContain("expires in about 24 hours");
       expect(linkIn(m[2]!.text)).toBe(link);
       await send("2026-11-16T15:59:00Z");
       expect(reminders("dl@client.example")).toBe(3);
       await send("2026-11-16T16:00:00Z");
       await send("2026-11-16T16:30:00Z");
-      m = mails("dl@client.example").filter((x) => x.subject.includes("REMINDER"));
+      m = mails("dl@client.example").filter((x) => isReminder(x.subject));
       expect(m).toHaveLength(4);
-      expect(m[3]!.subject).toBe("4TH REMINDER: Please sign: NDA – expires in 1 hour");
+      expect(m[3]!.subject).toBe("NDA – expires in 1 hour");
       expect(linkIn(m[3]!.text)).toBe(link);
       const events = await listEvents(ctx.db, doc.id);
       expect(events.filter((e) => e.type === "signer.reminded").map((e) => e.data.hours_before_expiry ?? null)).toEqual([null, null, 24, 1]);
@@ -247,7 +249,7 @@ describe("automatic reminders", async () => {
     it("also go out on weekends", async () => {
       await deadline("dlwk@client.example", "2026-11-15T12:00:00.000Z", "2026-11-12T10:00:00.000Z"); // Sunday noon
       await send("2026-11-14T12:00:00Z"); // Saturday
-      expect(lastReminder("dlwk@client.example").subject).toBe("REMINDER: Please sign: NDA – expires in 24 hours");
+      expect(lastReminder("dlwk@client.example").subject).toBe("NDA – expires in 24 hours");
     });
 
     it("skip the 24-hour one when the document was sent with less time left", async () => {
@@ -255,7 +257,7 @@ describe("automatic reminders", async () => {
       await send("2026-11-12T10:30:00Z");
       expect(reminders("dlshort@client.example")).toBe(0);
       await send("2026-11-13T08:00:00Z");
-      expect(lastReminder("dlshort@client.example").subject).toBe("REMINDER: Please sign: NDA – expires in 1 hour");
+      expect(lastReminder("dlshort@client.example").subject).toBe("NDA – expires in 1 hour");
     });
 
     it("send only the 1-hour one when an instance wakes up late", async () => {

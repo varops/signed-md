@@ -3,6 +3,7 @@
  * text IDs, ISO 8601 UTC timestamps as text, JSON as text, integers for counters.
  * Nothing is ever deleted; hidden records carry `archived_at`.
  */
+import type { ColumnType } from "kysely";
 export interface Database {
   accounts: AccountTable;
   users: UserTable;
@@ -79,6 +80,9 @@ export interface UserTable {
   deactivated_at: string | null;
   /** Admin UI theme: "system", "light", or "dark". */
   theme: string;
+  /** An uploaded profile picture (PNG or JPEG in storage), shown instead of unavatar or Gravatar. */
+  avatar_path: ColumnType<string | null, string | null | undefined, string | null>;
+  avatar_sha256: ColumnType<string | null, string | null | undefined, string | null>;
   created_at: string;
 }
 

@@ -68,6 +68,9 @@ export class Mailer {
       text: msg.text,
       html: msg.html,
       ...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
+      // Signing links are personal: no open-tracking pixel and no click-tracking redirects.
+      // Mailgun reads this header; other providers ignore it.
+      headers: { "X-Mailgun-Track": "no" },
       attachments: msg.attachments?.map((a) => ({ filename: a.filename, content: a.content, contentType: a.contentType, ...(a.cid ? { cid: a.cid } : {}) })) ?? [],
     });
     return "smtp";

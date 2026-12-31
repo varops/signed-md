@@ -321,6 +321,8 @@ const EVENT_ICONS: Record<string, [keyof typeof ICONS, Tone?]> = {
   "team.role_changed": ["shield"],
   "team.deactivated": ["userMinus", "danger"],
   "team.reactivated": ["userCheck"],
+  "profile.picture_changed": ["userCheck"],
+  "profile.picture_removed": ["userMinus"],
   "settings.updated": ["sliders"],
   "apikey.created": ["key"],
   "apikey.revoked": ["key", "danger"],
