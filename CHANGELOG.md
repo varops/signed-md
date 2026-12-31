@@ -6,6 +6,10 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+### Changed
+
+- The note at the bottom of signing emails now reads "This link is just for you. Please don't share or forward this email. Anyone with the link can view and sign the document as you."
+
 ## [1.5.0] – 2026-12-31
 
 ### Added

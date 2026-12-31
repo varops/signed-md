@@ -135,8 +135,8 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
         .join("")}${signersRow}</table>`
     : "";
   const security = p.security
-    ? `<tr><td style="padding:22px 36px 0"><p style="margin:0 0 6px;font:700 13px ${FONT};color:#1c1917">Do not share this email</p>
-        <p style="margin:0;font:13px/1.55 ${FONT};color:#57534e">This email contains a secure link to your document. Please don't share it or forward it. Anyone with the link can view the document and act on your behalf.</p></td></tr>`
+    ? `<tr><td style="padding:22px 36px 0"><p style="margin:0 0 6px;font:700 13px ${FONT};color:#1c1917">This link is just for you</p>
+        <p style="margin:0;font:13px/1.55 ${FONT};color:#57534e">Please don't share or forward this email. Anyone with the link can view and sign the document as you.</p></td></tr>`
     : "";
 
   const byline = p.branding === false
@@ -171,7 +171,7 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
     ...(p.paragraphs ?? []).map((x) => `\n${x}`),
     p.details?.length ? "\n" + p.details.map(([k, v]) => `${k}: ${v}`).join("\n") : "",
     p.signers?.length ? `Signers: ${p.signers.map((x) => x.name).join(", ")}` : "",
-    p.security ? "\nDo not share this email. It contains a secure link to your document." : "",
+    p.security ? "\nThis link is just for you. Please don't share or forward this email. Anyone with the link can view and sign the document as you." : "",
     p.branding === false ? `\n--\nSent by ${p.account}.` : `\n--\nSent by ${p.account} with Signed.md (${PRODUCT_URL}).`,
   ]
     .filter(Boolean)
