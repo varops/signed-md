@@ -58,12 +58,7 @@ export class Mailer {
     const key = JSON.stringify(smtp);
     if (!this.transport || key !== this.transportKey) {
       const { default: nodemailer } = await import("nodemailer");
-      this.transport = nodemailer.createTransport({
-        host: smtp.host,
-        port: smtp.port,
-        secure: smtp.secure,
-        ...(smtp.user ? { auth: { user: smtp.user, pass: smtp.pass ?? "" } } : {}),
-      });
+      this.transport = nodemailer.createTransport(transportOptions(smtp));
       this.transportKey = key;
     }
     await this.transport.sendMail({
@@ -117,8 +112,19 @@ export class Mailer {
     const smtp = this.smtp;
     if (!smtp) throw new Error("No SMTP server configured");
     const { default: nodemailer } = await import("nodemailer");
-    await nodemailer
-      .createTransport({ host: smtp.host, port: smtp.port, secure: smtp.secure, ...(smtp.user ? { auth: { user: smtp.user, pass: smtp.pass ?? "" } } : {}) })
-      .verify();
+    await nodemailer.createTransport(transportOptions(smtp)).verify();
   }
+}
+
+function transportOptions(smtp: NonNullable<Mailer["smtp"]>) {
+  return {
+    host: smtp.host,
+    port: smtp.port,
+    secure: smtp.secure,
+    // Fail in seconds, not minutes, when a host blocks SMTP ports (common on new cloud servers).
+    connectionTimeout: 15_000,
+    greetingTimeout: 15_000,
+    socketTimeout: 60_000,
+    ...(smtp.user ? { auth: { user: smtp.user, pass: smtp.pass ?? "" } } : {}),
+  };
 }

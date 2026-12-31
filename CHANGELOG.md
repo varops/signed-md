@@ -6,6 +6,10 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+### Fixed
+
+- Email gives up after 15 seconds when the SMTP server doesn't answer, instead of 2 minutes. `cli.ts test-email` says which host and port it is trying, and when nothing answers, that the server's host may block the port (many cloud hosts block 587 on new servers; try 2525).
+
 ## [1.4.2] – 2026-12-31
 
 ### Changed

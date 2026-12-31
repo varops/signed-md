@@ -91,7 +91,16 @@ async function main(argv: string[]): Promise<number> {
         const to = args[0];
         if (!to) throw new Error("test-email needs an address");
         if (!ctx.mailer.smtp) throw new Error("No SMTP server is set. Set SMTP_HOST and the other SMTP_* environment variables.");
-        await ctx.mailer.verify();
+        console.log(`Connecting to ${ctx.mailer.smtp.host}:${ctx.mailer.smtp.port}${ctx.mailer.smtp.secure ? " (TLS)" : ""}…`);
+        try {
+          await ctx.mailer.verify();
+        } catch (e) {
+          const msg = (e as Error).message;
+          const blocked = /timeout|ETIMEDOUT|ECONNREFUSED|EHOSTUNREACH/i.test(msg);
+          throw new Error(blocked
+            ? `Could not reach ${ctx.mailer.smtp.host}:${ctx.mailer.smtp.port} (${msg}). Your server's host may block this port: try your provider's other port (such as 2525 or 2587), or ask the host to unblock SMTP.`
+            : `SMTP error from ${ctx.mailer.smtp.host}: ${msg}`);
+        }
         const t = renderEmail({ account: (await getAccount(ctx).catch(() => null))?.name ?? "Signed.md", branding: ctx.config.branding, hasLogo: false, icon: "check", headline: "SMTP works. Signed.md can send email.", paragraphs: ["This is a test email from the Signed.md command line."] });
         await ctx.mailer.send({ to, subject: "Signed.md test email", text: t.text, html: t.html, attachments: brandAttachment(ctx) });
         console.log(`Test email sent to ${to} through ${ctx.mailer.smtp.host}.`);
