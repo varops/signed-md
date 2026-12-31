@@ -6,6 +6,10 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+### Changed
+
+- A little more space between "… added this message:" and the message in signing emails.
+
 ## [1.5.2] – 2026-12-31
 
 ### Added

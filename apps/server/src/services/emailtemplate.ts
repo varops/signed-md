@@ -117,7 +117,7 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
        </td></tr>`
     : "";
 
-  const from = p.message && p.messageBy ? `<p style="margin:0 0 6px;font:14px ${FONT};color:#78716c">${esc(p.messageBy)} added this message:</p>` : "";
+  const from = p.message && p.messageBy ? `<p style="margin:0 0 12px;font:14px ${FONT};color:#78716c">${esc(p.messageBy)} added this message:</p>` : "";
   const message = p.message
     ? `<p style="margin:0 0 18px;font:15px/1.6 ${FONT};color:#1c1917">${esc(p.message).replace(/\n/g, "<br>")}</p>`
     : "";
