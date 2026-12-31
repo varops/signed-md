@@ -175,7 +175,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       port: smtpPort,
       secure: bool(env.SMTP_SECURE, smtpPort === 465),
       // Signers see the sender address, so it uses the signing host, never the admin one.
-      from: env.SMTP_FROM ?? `Signed.md <no-reply@${new URL(signingUrl).hostname}>`,
+      from: env.SMTP_FROM?.trim() || `Signed.md <no-reply@${new URL(signingUrl).hostname}>`,
     };
     if (env.SMTP_USER) smtp.user = env.SMTP_USER;
     if (env.SMTP_PASS) smtp.pass = env.SMTP_PASS;
@@ -245,7 +245,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     separateSigningHost,
     signingRedirectUrl: signingRedirectRaw || null,
     dataDir,
-    databaseUrl: env.DATABASE_URL ?? `sqlite://${join(dataDir, "signed.db")}`,
+    databaseUrl: env.DATABASE_URL?.trim() || `sqlite://${join(dataDir, "signed.db")}`,
     storagePath: resolve(env.STORAGE_PATH ?? join(dataDir, "files")),
     s3,
     backupDb: bool(env.BACKUP_DB),

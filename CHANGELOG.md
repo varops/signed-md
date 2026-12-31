@@ -8,7 +8,11 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ### Added
 
-- A guide to running Signed.md on Coolify: `docs/coolify.md`.
+- A guide to running Signed.md on Coolify: `docs/coolify.md`, with `docker-compose.coolify.yml` for deploying every release from `main`.
+
+### Fixed
+
+- An empty `SMTP_FROM` or `DATABASE_URL`, as Docker Compose passes for unset variables, now means the default. Before, an empty `SMTP_FROM` sent emails with no sender.
 
 ## [1.4.0] – 2026-12-31
 

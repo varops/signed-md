@@ -1,6 +1,6 @@
 # Running Signed.md on Coolify
 
-[Coolify](https://coolify.io) is a self-hosted platform that runs containers on your own server and handles domains and HTTPS for you. This guide runs Signed.md on Coolify 4 with the published image. It takes about ten minutes.
+[Coolify](https://coolify.io) is a self-hosted platform that runs containers on your own server and handles domains and HTTPS for you. This guide runs Signed.md on Coolify 4, either with the published image or built from this repository on every release. It takes about ten minutes.
 
 You need a server with Coolify installed, and a domain whose DNS points at that server. Read [Self-hosting](self-hosting.md) for what each setting means.
 
@@ -35,6 +35,19 @@ Some notes on this file:
 - `TRUST_PROXY=1` makes Signed.md read the client's IP address from the proxy. The evidence log records it.
 - The image has its own health check on `/health`, so Coolify knows when the container is ready.
 
+### Or: deploy every release automatically
+
+To get each new version as soon as it is released, let Coolify build from this repository's `main` branch. Releases land on `main`, so every push there is a release.
+
+1. Coolify needs GitHub to tell it about each push, so fork `varops/signed-md` and keep your fork's `main` in sync (GitHub's **Sync fork**, or a scheduled action). In your project, choose **+ New**, then your fork through Coolify's GitHub App.
+2. Set **Branch** to `main` and **Build pack** to **Docker Compose**.
+3. In **Docker Compose File**, pick `docker-compose.coolify.yml`, not `docker-compose.yml`. The plain file is for your own machine: it opens port 3000 on the server and doesn't set `TRUST_PROXY`.
+4. Leave automatic deployment on, so Coolify builds again on each push to `main`.
+
+Each build takes a few minutes, because Coolify builds the image on your server. `docker-compose.coolify.yml` already has the settings used below (signing domain, PostgreSQL, SMTP, S3), so you only set their values in **Environment Variables**.
+
+Read the [changelog](../CHANGELOG.md) now and then: a release can need a new setting. Your data volume stays across builds, and migrations run at start.
+
 ## 2. Set the domain
 
 Open **Domains** for the `signed` service and enter your address with the container port at the end:
@@ -68,10 +81,10 @@ To give signers their own domain (see [A separate signing domain](self-hosting.m
 https://sign-admin.example.com:3000,https://sign.example.com:3000
 ```
 
-Then add these lines under `environment:`:
+Then add these lines under `environment:` (`docker-compose.coolify.yml` already has them):
 
 ```yaml
-      SIGNING_URL: ${SIGNING_URL:?}
+      SIGNING_URL: ${SIGNING_URL:-}
       SIGNING_REDIRECT_URL: ${SIGNING_REDIRECT_URL:-}
 ```
 
@@ -89,7 +102,7 @@ Coolify's proxy passes the `Host` header through, which Signed.md needs to tell 
 
 SQLite on the data volume is the default and is enough for most installations. To use PostgreSQL, create a PostgreSQL database in Coolify in the same project and copy its internal URL. Then:
 
-1. Add `DATABASE_URL: ${DATABASE_URL:?}` under `environment:` and set it to that URL.
+1. Add `DATABASE_URL: ${DATABASE_URL:-}` under `environment:` (`docker-compose.coolify.yml` already has it) and set it to that URL.
 2. Under **Advanced**, turn on **Connect to predefined network**, so the service can reach the database.
 3. Deploy again. Migrations run at start.
 
@@ -110,7 +123,7 @@ With PostgreSQL, also back up the database. Coolify's backups for database resou
 
 ## Upgrades
 
-Read the [changelog](../CHANGELOG.md), back up, then change the image tag in the Compose file, such as `1.4.0` to `1.5.0`, and deploy. Migrations run at start.
+Read the [changelog](../CHANGELOG.md), back up, then change the image tag in the Compose file, such as `1.4.0` to `1.5.0`, and deploy. Migrations run at start. If Coolify builds from `main`, each release deploys by itself.
 
 ## Command-line tasks
 

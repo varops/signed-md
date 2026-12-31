@@ -85,6 +85,11 @@ describe("signing host settings", () => {
     const c = loadConfig({ ...base, SIGNING_URL: "https://sign.example.com", SMTP_HOST: "smtp.example.com" });
     expect(c.signingUrl).toBe("https://sign.example.com");
     expect(c.smtp!.from).toBe("Signed.md <no-reply@sign.example.com>");
+    // Compose passes unset variables as empty strings: those mean "use the default".
+    const empty = loadConfig({ ...base, DATA_DIR: "/data", DATABASE_URL: "", SIGNING_URL: "", SIGNING_REDIRECT_URL: "", SMTP_HOST: "smtp.example.com", SMTP_FROM: "", S3_BUCKET: "", BACKUP_DB: "" });
+    expect(empty.databaseUrl).toBe("sqlite:///data/signed.db");
+    expect(empty.smtp!.from).toBe("Signed.md <no-reply@admin.example.com>");
+    expect(empty.separateSigningHost).toBe(false);
     // Without SIGNING_URL, signing links use PUBLIC_URL.
     expect(loadConfig(base).signingUrl).toBe("https://admin.example.com");
     expect(loadConfig(base).separateSigningHost).toBe(false);
