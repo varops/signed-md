@@ -6,6 +6,8 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+## [1.4.1] – 2026-12-31
+
 ### Added
 
 - A guide to running Signed.md on Coolify: `docs/coolify.md`, with `docker-compose.coolify.yml` for deploying every release from `main`.
