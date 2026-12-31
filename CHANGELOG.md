@@ -6,6 +6,8 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+## [1.5.0] – 2026-12-31
+
 ### Added
 
 - Profile pictures. Anyone on the team can upload a picture in Settings (PNG or JPEG, up to 300 KB) for when unavatar or Gravatar has none. It is shown in the app and sent inside signing emails, so no outside service sees it. It comes before the provider's picture, and shows even when avatars are off.
