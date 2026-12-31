@@ -1,6 +1,6 @@
 {
   "name": "signed-md",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Verify Signed.md completion packages offline.",
   "type": "module",
   "bin": {
