@@ -6,6 +6,10 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+### Added
+
+- The message to signers can use `{{sender.name}}`, `{{sender.first_name}}` and `{{sender.email}}`, filled in with the document's owner.
+
 ## [1.5.1] – 2026-12-31
 
 ### Changed

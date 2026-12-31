@@ -212,7 +212,7 @@ export async function sendEmailJob(ctx: Ctx, job: EmailJob): Promise<void> {
         headline: `${owner ? `${senderName} from ${shortCompanyName(account.name)}` : shortCompanyName(account.name)}\nsent you a document to review and sign.`,
         button: { label: "Review document", url: link },
         messageBy: owner ? firstName(senderName) : shortCompanyName(account.name),
-        message: doc.signer_message ? personalizeMessage(doc.signer_message, { name: signer.name, email: signer.email, title: doc.title }) : null,
+        message: doc.signer_message ? personalizeMessage(doc.signer_message, { name: signer.name, email: signer.email, title: doc.title, sender: { name: senderName, email: senderEmail ?? "" } }) : null,
         // The sender's message replaces the standard line, as in familiar e-signature emails.
         paragraphs: [
           ...(doc.signer_message ? [] : [`Hi ${signer.name}, please review and sign "${doc.title}". It takes a few minutes and works on your phone.`]),

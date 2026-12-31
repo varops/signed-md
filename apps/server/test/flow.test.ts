@@ -180,7 +180,7 @@ describe("branding", async () => {
     const d = await createDocument(ctx, user, { content: "# NDA\n\n{{a.signature:signature}}", signers: [{ key: "a", name: "A", email: "a@brand.example" }] });
     await sendDocument(ctx, user, d.id, { approved_revision: (await previewDocument(ctx, user, d.id)).revision });
     const d2 = await createDocument(ctx, user, { content: "# NDA 2\n\n{{b.signature:signature}}", signers: [{ key: "b", name: "B", email: "b@brand.example" }] });
-    await sendDocument(ctx, user, d2.id, { approved_revision: (await previewDocument(ctx, user, d2.id)).revision, message: "Custom <b>note</b> for {{recipient.first_name}} ({{ recipient.email }}) re {{document.title}}" });
+    await sendDocument(ctx, user, d2.id, { approved_revision: (await previewDocument(ctx, user, d2.id)).revision, message: "Custom <b>note</b> for {{recipient.first_name}} ({{ recipient.email }}) re {{document.title}}, from {{sender.first_name}} <{{sender.email}}>" });
     await drainJobs(ctx);
     const dir = join(dataDir, "outbox");
     const mails = readdirSync(dir).map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as { to: string; html: string });
@@ -190,12 +190,14 @@ describe("branding", async () => {
     expect(a.html).toContain("data:image/png;base64,"); // logo inlined
     expect(b.html).toContain("Custom &lt;b&gt;note&lt;/b&gt; for B (b@brand.example) re NDA 2"); // personalised, then escaped
     expect(b.html).not.toContain("Default hello");
+    const owner = await ctx.db.selectFrom("users").select(["name", "email"]).where("id", "=", user.id).executeTakeFirstOrThrow();
+    expect(b.html).toContain(`re NDA 2, from ${(owner.name || owner.email.split("@")[0]!).split(/\s+/)[0]} &lt;${owner.email}&gt;`);
   });
 
   it("rejects unknown placeholders in the message", async () => {
     await expect(setDefaultMessage(ctx, user, "Hi {{recipient.nmae}}")).rejects.toMatchObject({ code: "INVALID_REQUEST" });
     const d = await createDocument(ctx, user, { content: "# X\n\n{{c.signature:signature}}", signers: [{ key: "c", name: "C", email: "c@brand.example" }] });
-    await expect(sendDocument(ctx, user, d.id, { approved_revision: (await previewDocument(ctx, user, d.id)).revision, message: "{{sender.name}}" })).rejects.toMatchObject({ code: "INVALID_REQUEST" });
+    await expect(sendDocument(ctx, user, d.id, { approved_revision: (await previewDocument(ctx, user, d.id)).revision, message: "{{sender.phone}}" })).rejects.toMatchObject({ code: "INVALID_REQUEST" });
   });
 });
 

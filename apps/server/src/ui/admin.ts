@@ -1213,7 +1213,7 @@ export function createAdmin(ctx: Ctx) {
             <button type="submit" style="margin-top:12px">Save</button>
           </form>
           <form method="post" action="/settings/branding/message" class="card" aria-labelledby="message-to-signers">${csrfInput(csrf)}<header><h2 id="message-to-signers">Message to signers</h2><p>The default message in every signing email. You can change it each time you send. Agents can pass their own message too.</p></header>
-            <div data-field><textarea name="message" aria-label="Default message to signers" aria-describedby="variables-hint" maxlength="2000" placeholder="e.g. Hi {{recipient.first_name}}, please review and sign {{document.title}}. Reply to this email with any questions.">${account.config.branding.email_message}</textarea></div>
+            <div data-field><textarea name="message" aria-label="Default message to signers" aria-describedby="variables-hint" maxlength="2000" placeholder="e.g. Hi {{recipient.first_name}}, please review and sign {{document.title}}. Reply to this email with any questions. – {{sender.first_name}}">${account.config.branding.email_message}</textarea></div>
             ${variablesHint()}
             <button type="submit">Save</button>
           </form>
@@ -1250,7 +1250,7 @@ export function createAdmin(ctx: Ctx) {
       button: { label: "Review document", url: "#" },
       messageBy: myName.split(/\s+/)[0],
       message: account.config.branding.email_message
-        ? personalizeMessage(account.config.branding.email_message, { name: "Jane Doe", email: "jane@acme.example", title: "Standard services agreement" })
+        ? personalizeMessage(account.config.branding.email_message, { name: "Jane Doe", email: "jane@acme.example", title: "Standard services agreement", sender: { name: myName, email: me.label } })
         : null,
       paragraphs: account.config.branding.email_message ? [] : ['Hi Jane Doe, please review and sign "Standard services agreement". It takes a few minutes and works on your phone.'],
       details: [["Document", "Standard services agreement"]],
@@ -1352,7 +1352,7 @@ function signerLabel(s: { key: string; name: string; email: string }): string {
 }
 
 function variablesHint(): H {
-  return html`<p class="small muted" id="variables-hint" style="margin:6px 0 0">Placeholders, filled in for each signer: ${MESSAGE_VARIABLES.map((v, i) => html`${i ? ", " : ""}<code>{{${v}}}</code>`)}.</p>`;
+  return html`<p class="small muted" id="variables-hint" style="margin:6px 0 0">Placeholders, filled in for each email: ${MESSAGE_VARIABLES.map((v, i) => html`${i ? ", " : ""}<code>{{${v}}}</code>`)}.</p>`;
 }
 
 /** Sub-navigation between pages, as links (no JavaScript). Looks like tabs; the current page is marked. */
