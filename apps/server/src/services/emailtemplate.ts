@@ -47,7 +47,7 @@ export interface EmailParts {
   paragraphs?: string[];
   /** Small key-value table about the document. */
   details?: [string, string][];
-  /** Show the "do not share this email" note (for emails with a personal signing link). */
+  /** Show the "do not share this email" note (for emails with a personal signing link), with the button's link as text. */
   security?: boolean;
 }
 
@@ -138,7 +138,10 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
     : "";
   const security = p.security
     ? `<tr><td style="padding:22px 36px 0"><p style="margin:0 0 6px;font:700 13px ${FONT};color:#1c1917">This link is just for you</p>
-        <p style="margin:0;font:13px/1.55 ${FONT};color:#57534e">Please don't share or forward this email. Anyone with the link can view and sign the document as you.</p></td></tr>`
+        <p style="margin:0;font:13px/1.55 ${FONT};color:#57534e">Please don't share or forward this email. Anyone with the link can view and sign the document as you.</p>${
+          // The same link as the button, for mail filters that break buttons and for people who check links first.
+          p.button ? `<p style="margin:12px 0 0;font:12px/1.55 ${FONT};color:#78716c">Button not working? Copy this link into your browser:<br><a href="${esc(p.button.url)}" style="color:#57534e;word-break:break-all">${esc(p.button.url)}</a></p>` : ""
+        }</td></tr>`
     : "";
 
   const byline = p.branding === false
