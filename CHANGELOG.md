@@ -12,13 +12,14 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 - A share link for each open document (`/sign/<id>`, on the signing host), copied with the new Copy link button on the document page and in the documents list. Send it to a signer yourself, in chat or your own email. They enter their email address, get their signing email again, and see the sender and subject to look for, with a reminder to check spam and mark it "Not spam". The page never shows the document's title before a signer's email matches, and it limits how often one visitor can try.
 - Signing emails show the signing link as text under "This link is just for you", for when the button doesn't work.
+- Each request from the share link is recorded in the document's Activity and in its evidence log ("asked for their signing email from the share link"). Asking again within 2 minutes doesn't send another email.
+- The Copy link button shows "Copied" when you click it.
 
 ## [1.5.4] – 2027-01-01
 
 ### Added
 
 - In emails, the Signers row puts a small green check after everyone who has already signed.
-
 - Document pages show signing emails that the mail server refused, next to the signer and in Activity, with the server's error. A signer used to show as "notified" even when their email never left.
 
 ### Fixed
