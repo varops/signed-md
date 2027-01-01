@@ -6,6 +6,8 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+## [1.5.4] – 2027-01-01
+
 ### Added
 
 - In emails, the Signers row puts a small green check after everyone who has already signed.
