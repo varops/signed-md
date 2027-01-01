@@ -6,6 +6,8 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+## [1.6.0] – 2027-01-01
+
 ### Added
 
 - A share link for each open document (`/sign/<id>`, on the signing host), copied with the new Copy link button on the document page and in the documents list. Send it to a signer yourself, in chat or your own email. They enter their email address, get their signing email again, and see the sender and subject to look for, with a reminder to check spam and mark it "Not spam". The page never shows the document's title before a signer's email matches, and it limits how often one visitor can try.
