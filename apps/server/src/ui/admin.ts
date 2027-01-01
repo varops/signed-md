@@ -27,6 +27,7 @@ import { brandAttachment, shortCompanyName } from "../services/emails.ts";
 import { profilePictureUrl, readProfilePicture, readProfilePictureByEmail, refreshProfilePictures, removeProfilePicture, setProfilePicture } from "../services/profilepictures.ts";
 import { MESSAGE_VARIABLES, personalizeMessage } from "../services/messagevars.ts";
 import { emailFailures } from "../services/emailstatus.ts";
+import { shareId } from "../services/signing.ts";
 import { type FormBody, parseSigners, parseValues, signerRows, str, valueInput } from "./forms.ts";
 import { alert, asset, avatarFigure, badge, csrfInput, empty, eventIcon, field, type H, icon, issuesList, shell, when } from "./layout.ts";
 import { canEmailResets, findPasswordReset, RESET_MINUTES, requestPasswordReset, resetPassword } from "../services/passwordreset.ts";
@@ -312,6 +313,7 @@ export function createAdmin(ctx: Ctx) {
         : html`<table class="stack"><thead><tr><th>Title</th><th>Folder</th><th>Status</th><th>Signers</th>${seesAll && !mine ? html`<th>Owner</th>` : ""}<th>Created</th><th><span class="sr-only">Download</span></th></tr></thead><tbody>
           ${list.data.map((d) => {
             const signed = d.signers.filter((s) => s.status === "signed").length;
+            const shareable = (d.status === "sent" || d.status === "partially_signed") && canManageDocument(user, { owner_user_id: d.owner?.id ?? null });
             return html`<tr>
               <td class="cell-main"><a class="item-cell" href="/documents/${d.id}">${icon("file")}<div><strong>${d.title}</strong><div class="small muted mono">${d.id}</div></div></a></td>
               <td class="cell-meta lead">${folderCell("document", d, docFolders, canManageDocument(user, { owner_user_id: d.owner?.id ?? null }), c.get("csrf"), listUrl)}</td>
@@ -319,7 +321,7 @@ export function createAdmin(ctx: Ctx) {
               <td class="cell-wide"><figure data-variant="avatar" role="group" class="small signers" aria-label="Signers">${d.signers.map((s) => avatar(ctx, avatarsOn, s.name, s.email, "small", signerLabel(s)))}</figure></td>
               ${seesAll && !mine ? html`<td class="cell-meta">${d.owner ? html`<div class="row" style="gap:8px;flex-wrap:nowrap">${avatar(ctx, avatarsOn, d.owner.name, d.owner.email, "small")}<span class="small">${d.owner.name}</span></div>` : html`<span class="muted">–</span>`}</td>` : ""}
               <td class="nowrap cell-meta">${when(d.created_at)}</td>
-              <td class="cell-meta row-action${pdfOf.has(d.id) ? "" : " hide-sm"}">${pdfOf.has(d.id) ? html`<a class="button ghost icon small" href="${pdfOf.get(d.id)}" aria-label="Download the signed PDF of ${d.title}" title="Download signed PDF">${icon("download")}</a>` : ""}</td></tr>`;
+              <td class="cell-meta row-action${pdfOf.has(d.id) || shareable ? "" : " hide-sm"}">${shareable ? shareButton(ctx, d.id, d.title, true) : ""}${pdfOf.has(d.id) ? html`<a class="button ghost icon small" href="${pdfOf.get(d.id)}" aria-label="Download the signed PDF of ${d.title}" title="Download signed PDF">${icon("download")}</a>` : ""}</td></tr>`;
           })}
         </tbody></table>`}
       </div>
@@ -447,6 +449,7 @@ export function createAdmin(ctx: Ctx) {
             ? html`<a class="button outline small" href="/documents/${d.id}?edit=text">${icon("pencil")} Edit text</a>`
             : canInline ? html`<button type="button" class="outline small" commandfor="detach-dialog" command="show-modal">${icon("pencil")} Edit text</button>` : ""
           : ""}
+        ${manage && active ? shareButton(ctx, d.id, d.title) : ""}
         ${manage ? html`<form method="post" action="/documents/${d.id}/${d.archived ? "unarchive" : "archive"}" class="inline">${csrfInput(csrf)}<button type="submit" class="outline small">${d.archived ? "Unarchive" : "Archive"}</button></form>` : ""}
       </div>
     </header>
@@ -1360,6 +1363,18 @@ function avatar(ctx: Ctx, enabled: boolean, name: string, email: string, size: "
 function signerLabel(s: { key: string; name: string; email: string }): string {
   if (s.name && s.email) return `${s.name} (${s.email})`;
   return s.name || s.email || `${s.key} (not filled in yet)`;
+}
+
+/**
+ * Copies the document's share link (/sign/<id>, on the signing host). Senders pass it on by hand to signers
+ * who can't find the email: the page asks for their email address and never shows the title to anyone else.
+ */
+function shareButton(ctx: Ctx, id: string, title: string, compact = false): H {
+  const url = `${ctx.config.signingUrl}/sign/${shareId(id)}`;
+  const hint = "Copy a link to send a signer yourself. They enter their email and get their signing email again.";
+  return compact
+    ? html`<button type="button" class="ghost icon small" data-copy="${url}" data-copy-flash aria-label="Copy the signing link for ${title}" title="${hint}">${icon("link")}</button>`
+    : html`<button type="button" class="outline small" data-copy="${url}" title="${hint}">${icon("link")} Copy link</button>`;
 }
 
 function variablesHint(): H {

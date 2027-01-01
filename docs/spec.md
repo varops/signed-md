@@ -458,6 +458,8 @@ For documents requiring stronger assurance, additional identity verification wil
 
 Use secure cookies, CSRF protections where applicable, rate limits, and appropriate session controls.
 
+Each open document also has a share link, `/sign/<id>` (the document ID without `doc_`), that the sender can pass on by hand. It never grants access by itself: the visitor enters an email address, and only a matching, active signer gets their signing email again, with the link they already have. Before that, the page shows only who sent the document, never its title. It says when an address doesn't match, so tries are rate limited per visitor, and repeat requests within 2 minutes send nothing. Each request is recorded as `signer.link_requested`.
+
 ## 9. Evidence model
 
 The completed agreement must preserve:

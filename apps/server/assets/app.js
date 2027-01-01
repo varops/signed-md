@@ -69,7 +69,7 @@
       copyText(el.getAttribute("data-copy")).then(function () {
         announce("Copied to the clipboard");
         if (flash) { el.classList.add("copied"); setTimeout(function () { el.classList.remove("copied"); }, 1200); return; }
-        var t = el.textContent; el.textContent = "Copied"; setTimeout(function () { el.textContent = t; }, 1200);
+        var t = el.innerHTML; el.textContent = "Copied"; setTimeout(function () { el.innerHTML = t; }, 1200); // keeps an icon
       }, function () {
         // Last resort: select the text so the person can press Cmd/Ctrl+C.
         var range = document.createRange(); range.selectNodeContents(el);

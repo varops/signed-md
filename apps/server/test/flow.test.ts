@@ -206,6 +206,15 @@ describe("email banner and avatars", async () => {
   const { setBannerAndAvatars } = await import("../src/services/branding.ts");
   const { avatarUrl } = await import("../src/services/avatars.ts");
 
+  it("repeats a signing link as text under the security note", () => {
+    const url = "https://sign.example/s/abc123";
+    const signing = renderEmail({ account: "Acme", hasLogo: false, icon: "document", headline: "x", button: { label: "Review document", url }, security: true });
+    expect(signing.html).toContain("Button not working? Copy this link into your browser:");
+    expect(signing.html.split(url).length - 1).toBeGreaterThanOrEqual(3); // button, Outlook button, text link
+    const notice = renderEmail({ account: "Acme", hasLogo: false, icon: "document", headline: "x", button: { label: "Open", url } });
+    expect(notice.html).not.toContain("Button not working");
+  });
+
   it("marks signers who have signed with a check", () => {
     const { html, text } = renderEmail({ account: "Acme", hasLogo: false, icon: "document", headline: "x", signers: [
       { name: "Kate", avatar: null, initials: "K", signed: true },

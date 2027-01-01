@@ -11,7 +11,9 @@ import {
   declineDocument,
   reviewCopy,
   fieldLabel,
+  linkRequestIntro,
   openSigningPage,
+  requestSigningLink,
   recordConsent,
   renderCompletedValue,
   type RequestMeta,
@@ -315,6 +317,55 @@ export function createSigningRoutes(ctx: Ctx) {
   };
 
   app.get("/s/:token", (c) => render(c, c.req.param("token")));
+
+  // The share page: a link the sender can pass on by hand. The signer enters their email and gets their
+  // signing email again, and the page tells them what to look for, so they can rescue it from spam.
+  app.use("/sign/*", async (c, next) => {
+    c.header("cache-control", "no-store");
+    c.header("x-robots-tag", "noindex");
+    await next();
+  });
+  const requestLimit = rateLimit({ windowMs: 15 * 60_000, max: 10, key: (c) => `signreq:${clientIp(c)}` });
+  const shareForm = async (c: Context, id: string, error: string | null = null, email = "") => {
+    logoVersion = (await getAccount(ctx)).config.branding.logo?.sha256.slice(0, 8) ?? null;
+    const intro = await linkRequestIntro(ctx, id);
+    if (!intro) {
+      if (ctx.config.signingRedirectUrl) return c.redirect(ctx.config.signingRedirectUrl, 302);
+      return c.html(message("Link not valid", "This link is not valid. Ask the sender for a new one."), 404);
+    }
+    return c.html(publicShell("Review and sign", intro.company, html`<main class="sign-wrap">
+      <section class="card intro-card" aria-labelledby="share-title">
+        ${companyLogo(intro.company, html`<img class="intro-icon" src="${asset("sign-icon.svg")}" alt="" width="48" height="48">`)}
+        <h1 id="share-title">${intro.sender ? `${intro.sender} from ${intro.company}` : intro.company}<br>sent you a document to review and sign</h1>
+        <p class="muted">Enter the email address it was sent to. We'll email you a secure link to it.</p>
+        ${error ? alert("bad", error) : ""}
+        <form method="post" action="/sign/${id}" aria-labelledby="share-title">
+          <div data-field><label for="share-email">Your email</label><input id="share-email" type="email" name="email" value="${email}" required autocomplete="email" autofocus></div>
+          <button type="submit" class="btn-go w-full">Email me the link</button>
+        </form>
+      </section></main>`), error ? 422 : 200);
+  };
+  app.get("/sign/:id", (c) => shareForm(c, c.req.param("id")));
+  app.post("/sign/:id", requestLimit, async (c) => {
+    const id = c.req.param("id");
+    const email = str((await c.req.parseBody()) as FormBody, "email").trim().slice(0, 320);
+    if (!email.includes("@")) return shareForm(c, id, "Enter your email address.", email);
+    const r = await requestSigningLink(ctx, id, email, meta(c));
+    switch (r.state) {
+      case "not_found":
+        return shareForm(c, id, "We couldn't find a document for you at this email address. Check it, or ask the sender which address they used.", email);
+      case "signed":
+        return c.html(message("You've already signed", `You signed “${r.title}”. You'll get a copy by email when everyone has signed.`));
+      case "not_yet":
+        return c.html(message("Not your turn yet", `You'll get an email when it's your turn to sign “${r.title}”.`));
+      case "closed":
+        return c.html(message("No longer open", `“${r.title}” can no longer be signed. Ask the sender if you need a new one.`), 410);
+      case "sent":
+        return c.html(message("Check your email", `We sent the link to sign “${r.title}” to ${email}.`, html`
+          <dl class="kv small share-look-for"><dt>From</dt><dd>${r.from}</dd><dt>Subject</dt><dd>${r.subject}</dd></dl>
+          <p class="small">Not in your inbox? Look in your spam or junk folder. If it's there, mark it as <strong>Not spam</strong>. Future emails about this document will then reach your inbox.</p>`));
+    }
+  });
 
   // An unsigned copy for review: every field blank, marked "Copy for review – not signed".
   app.get("/s/:token/review.pdf", async (c) => {

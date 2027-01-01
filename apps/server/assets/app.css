@@ -894,3 +894,12 @@ body.signing-body { background: light-dark(#eeedeb, #1c1c1f); }
 .email-failed { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0 0; color: var(--danger); }
 .email-failed > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
 .email-failed .muted { display: block; word-break: break-word; }
+
+/* Icon-only copy buttons (Copy link in the documents list): "Copied" shows to the left. */
+button.icon[data-copy] { position: relative; }
+button.icon[data-copy].copied::after { content: "Copied"; position: absolute; top: 50%; right: 100%; translate: -6px -50%; padding: 1px 6px; border-radius: 4px; background: var(--foreground); color: var(--background); font-family: var(--font-sans); font-size: .7rem; white-space: nowrap; }
+
+/* Share page: what to look for in the inbox. */
+.share-look-for { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 18px 0 14px; padding: 12px 14px; border-radius: var(--radius-medium); background: var(--muted); text-align: start; }
+.share-look-for dt { margin: 0; color: var(--muted-foreground); }
+.share-look-for dd { margin: 0; font-weight: 600; word-break: break-word; }

@@ -137,6 +137,11 @@ async function sendPasswordReset(ctx: Ctx, job: EmailJob): Promise<void> {
 }
 
 /** Build and send the messages for one email job. */
+/** The subject of the first signing email. The link request page tells signers to look for it. */
+export function signingSubject(title: string): string {
+  return `${title} – ready for your signature`;
+}
+
 export async function sendEmailJob(ctx: Ctx, job: EmailJob): Promise<void> {
   if (job.kind === "invitation") return sendInvitation(ctx, job);
   if (job.kind === "password_reset") return sendPasswordReset(ctx, job);
@@ -204,7 +209,7 @@ export async function sendEmailJob(ctx: Ctx, job: EmailJob): Promise<void> {
         ? `${doc.title} – expires in ${left}`
         : reminder
           ? `${reminderLabel(job.reminder ?? 1)}: ${doc.title} – ready for your signature`
-          : `${doc.title} – ready for your signature`;
+          : signingSubject(doc.title);
       msg(signer.email, subject, {
         icon: "document",
         person: sender,

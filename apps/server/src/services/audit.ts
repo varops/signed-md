@@ -45,6 +45,7 @@ const DOC_TYPES: Record<string, string> = {
   "signer.signed": "signed",
   "signer.declined": "declined",
   "signer.link_resent": "resent a signing link",
+  "signer.link_requested": "asked for their signing email from the share link",
   "signer.reminded": "sent a reminder",
   "document.signed": "everyone signed",
   "document.finalized": "package ready",

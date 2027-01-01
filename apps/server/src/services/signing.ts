@@ -6,7 +6,8 @@ import { sha256 } from "../crypto.ts";
 import { getAccount } from "./accounts.ts";
 import { appendEvent } from "./events.ts";
 import { renderPdf } from "./pdf.ts";
-import { activateNextGroup, type DocRow, loadDocument, loadSigners, lockDocument, type SignerRow } from "./documents.ts";
+import { activateNextGroup, type DocRow, issueToken, loadDocument, loadSigners, lockDocument, type SignerRow } from "./documents.ts";
+import { shortCompanyName, signingSubject } from "./emails.ts";
 import { emitWebhook } from "./webhooks.ts";
 import { type ContractFont, fontOf } from "./fonts.ts";
 
@@ -453,4 +454,67 @@ export async function expireDocuments(ctx: Ctx): Promise<number> {
     });
   }
   return due.length;
+}
+
+// ---------------------------------------------------------------------------
+// Link requests: a public page (/sign/<id>) where a signer enters their email to get their signing email again.
+
+/** The public part of a document ID, as used in /sign/<id>. */
+export function shareId(documentId: string): string {
+  return documentId.replace(/^doc_/, "");
+}
+
+/**
+ * What the share page may show before the visitor proves anything: who sent a document, never its title.
+ * Null for an unknown ID or a draft.
+ */
+export async function linkRequestIntro(ctx: Ctx, publicId: string): Promise<{ sender: string | null; company: string } | null> {
+  if (!/^[0-9a-z]{20}$/.test(publicId)) return null;
+  const doc = await ctx.db.selectFrom("documents").select(["status", "owner_user_id"]).where("id", "=", `doc_${publicId}`).executeTakeFirst();
+  if (!doc || doc.status === "draft") return null;
+  const owner = doc.owner_user_id ? await ctx.db.selectFrom("users").select(["name", "email"]).where("id", "=", doc.owner_user_id).executeTakeFirst() : undefined;
+  return { sender: owner ? owner.name || owner.email.split("@")[0]! : null, company: shortCompanyName((await getAccount(ctx)).name) };
+}
+
+export type LinkRequestResult =
+  | { state: "sent"; title: string; subject: string; from: string }
+  | { state: "not_found" }
+  | { state: "signed"; title: string }
+  | { state: "not_yet"; title: string }
+  | { state: "closed"; title: string };
+
+/**
+ * A signer asks for their signing email from the document's share page. The email goes only to the address
+ * on the signer row, with the link they already have (an outsider must not be able to replace a working link).
+ * Repeat requests within 2 minutes are answered the same way but send nothing more.
+ */
+export async function requestSigningLink(ctx: Ctx, publicId: string, email: string, meta: RequestMeta): Promise<LinkRequestResult> {
+  if (!/^[0-9a-z]{20}$/.test(publicId)) return { state: "not_found" };
+  const id = `doc_${publicId}`;
+  const wanted = email.trim().toLowerCase();
+  return ctx.db.transaction().execute(async (trx) => {
+    const doc = await trx.selectFrom("documents").selectAll().where("id", "=", id).executeTakeFirst();
+    if (!doc || doc.status === "draft") return { state: "not_found" } as const;
+    const signer = (await loadSigners(trx, id)).find((x) => x.email.toLowerCase() === wanted);
+    if (!signer) return { state: "not_found" } as const;
+    if (signer.status === "signed") return { state: "signed", title: doc.title } as const;
+    if (!isSignable(doc) || signer.status === "declined") return { state: "closed", title: doc.title } as const;
+    if (signer.status === "pending" || doc.review_held_at) return { state: "not_yet", title: doc.title } as const;
+    const from = ctx.config.smtp?.from ?? `Signed.md <no-reply@${new URL(ctx.config.signingUrl).hostname}>`;
+    const sent = { state: "sent", title: doc.title, subject: signingSubject(doc.title), from } as const;
+    const recent = await trx
+      .selectFrom("events")
+      .select("created_at")
+      .where("document_id", "=", id)
+      .where("type", "=", "signer.link_requested")
+      .orderBy("seq", "desc")
+      .limit(1)
+      .executeTakeFirst();
+    if (recent && Date.now() - Date.parse(recent.created_at) < 120_000) return sent;
+    await lockDocument(ctx, trx, id);
+    await appendEvent(trx, id, "signer.link_requested", signerActor(signer), { signer: signer.key, ...meta });
+    if (signer.link_sealed) await enqueueJob(trx, "email", { kind: "signing_request", document_id: id, signer_id: signer.id, link: signer.link_sealed });
+    else await issueToken(ctx, trx, id, signer, "signing_request"); // documents from before links were kept
+    return sent;
+  });
 }
