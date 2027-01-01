@@ -307,6 +307,7 @@ const EVENT_ICONS: Record<string, [keyof typeof ICONS, Tone?]> = {
   "document.finalized": ["package", "success"],
   "document.expired": ["clock", "warning"],
   "signer.notified": ["mail"],
+  "email.failed": ["mail", "danger"],
   "signer.link_resent": ["mail"],
   "signer.reminded": ["mail"],
   "signer.viewed": ["eye"],

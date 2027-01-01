@@ -26,6 +26,7 @@ import { hostedAppLink } from "../hosted.ts";
 import { brandAttachment, shortCompanyName } from "../services/emails.ts";
 import { profilePictureUrl, readProfilePicture, readProfilePictureByEmail, refreshProfilePictures, removeProfilePicture, setProfilePicture } from "../services/profilepictures.ts";
 import { MESSAGE_VARIABLES, personalizeMessage } from "../services/messagevars.ts";
+import { emailFailures } from "../services/emailstatus.ts";
 import { type FormBody, parseSigners, parseValues, signerRows, str, valueInput } from "./forms.ts";
 import { alert, asset, avatarFigure, badge, csrfInput, empty, eventIcon, field, type H, icon, issuesList, shell, when } from "./layout.ts";
 import { canEmailResets, findPasswordReset, RESET_MINUTES, requestPasswordReset, resetPassword } from "../services/passwordreset.ts";
@@ -421,6 +422,7 @@ export function createAdmin(ctx: Ctx) {
     const manage = canManageDocument(user, { owner_user_id: d.owner?.id ?? null });
     const account = await getAccount(ctx);
     const events = await listEvents(ctx.db, id);
+    const failedEmails = await emailFailures(ctx, id);
     const draft = d.status === "draft";
     const editable = draft && manage;
     const preview = draft ? await docs.previewDocument(ctx, user, id) : null;
@@ -518,10 +520,19 @@ export function createAdmin(ctx: Ctx) {
 
     const signerList = html`${d.signers.map((s) => html`<div class="signer-item"><div class="spread"><div class="row" style="gap:10px;flex-wrap:nowrap">${avatar(ctx, account.config.branding.avatars, s.name, s.email)}<div><strong>${s.name || s.key}</strong><div class="tiny muted">${s.email} · <code>${s.key}</code> · order ${s.order}${s.reminders_sent ? ` · ${s.reminders_sent} ${s.reminders_sent === 1 ? "reminder" : "reminders"}` : ""}</div></div></div>${badge(s.status)}</div>
       ${s.decline_reason ? html`<div class="small">Reason: “${s.decline_reason}”</div>` : ""}
+      ${(() => {
+        const f = s.status === "signed" || s.status === "declined" ? undefined : failedEmails.find((x) => x.signer_key === s.key);
+        return f ? html`<p class="email-failed small" role="status">${icon("warn")}<span><strong>Email not delivered.</strong> ${f.gave_up ? "Signed.md stopped trying." : "Signed.md will try again."} <span class="muted">${f.error}</span></span></p>` : "";
+      })()}
       ${manage && active && (s.status === "notified" || s.status === "viewed") ? html`<form method="post" action="/documents/${d.id}/signers/${s.key}/resend" class="inline">${csrfInput(csrf)}<button type="submit" class="outline small" style="margin-top:6px">Resend link</button></form>` : ""}
     </div>`)}`;
 
-    const activity = html`<ul class="timeline">${events.map((e) => html`<li>${eventIcon(e.type)}<div><span class="tl-actor">${e.type}</span> <span class="muted">· ${e.actor_label}</span><time datetime="${e.created_at}">${when(e.created_at)}</time></div></li>`)}</ul>`;
+    const signerEmail = (key: string | null) => d.signers.find((x) => x.key === key)?.email ?? "the owner";
+    const activity = html`<ul class="timeline">${[
+      ...events.map((e) => ({ at: e.created_at, item: html`<li>${eventIcon(e.type)}<div><span class="tl-actor">${e.type}</span> <span class="muted">· ${e.actor_label}</span><time datetime="${e.created_at}">${when(e.created_at)}</time></div></li>` })),
+      // Failed emails come from the job queue, not the evidence log, so they are shown here but never exported.
+      ...failedEmails.map((f) => ({ at: f.queued_at, item: html`<li>${eventIcon("email.failed")}<div><span class="tl-actor">email.failed</span> <span class="muted">· ${f.kind.replace(/_/g, " ")} to ${signerEmail(f.signer_key)}${f.gave_up ? "" : ", retrying"}</span><span class="tiny muted" style="display:block">${f.error}</span><time datetime="${f.queued_at}">${when(f.queued_at)}</time></div></li>` })),
+    ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((x) => x.item)}</ul>`;
 
     const tab = (key: string, label: string) => html`<button type="button" role="tab" id="tab-${key}">${label}</button>`;
     const tabs = editable
