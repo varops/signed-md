@@ -162,7 +162,7 @@ export async function sendEmailJob(ctx: Ctx, job: EmailJob): Promise<void> {
   const branding = account.config.branding;
   const person = async (name: string, email: string | null | undefined): Promise<Person> => ({ name, avatar: await pictureFor(ctx, inline, branding.avatars, email, name), initials: initialsOf(name) });
   const sender = await person(senderName, senderEmail);
-  const signerPeople = await Promise.all(signers.map((s) => person(s.name, s.email)));
+  const signerPeople = await Promise.all(signers.map(async (s) => ({ ...(await person(s.name, s.email)), signed: s.status === "signed" })));
 
   const msg = (to: string, subject: string, parts: Omit<EmailParts, "account" | "hasLogo">, attachments: MailAttachment[] = []) => {
     const { html, text } = renderEmail({ account: account.name, branding: ctx.config.branding, hasLogo: logo !== null, bannerColor: branding.banner_color, ...parts });

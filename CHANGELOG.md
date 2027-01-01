@@ -6,6 +6,16 @@ Add each change under **Unreleased** as you merge it into `develop`. When `rc` i
 
 ## [Unreleased]
 
+### Added
+
+- In emails, the Signers row puts a small green check after everyone who has already signed.
+
+- Document pages show signing emails that the mail server refused, next to the signer and in Activity, with the server's error. A signer used to show as "notified" even when their email never left.
+
+### Fixed
+
+- Alerts on document pages now sit above the page and have a solid background, so the title no longer shows through them.
+
 ## [1.5.3] – 2026-12-31
 
 ### Changed

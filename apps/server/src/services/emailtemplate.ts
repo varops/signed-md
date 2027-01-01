@@ -19,6 +19,8 @@ export interface Person {
   /** Avatar image URL, or null to show initials. */
   avatar: string | null;
   initials: string;
+  /** In the Signers row: this signer has already signed, shown with a small green check. */
+  signed?: boolean;
 }
 
 export interface EmailParts {
@@ -125,7 +127,7 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
   const signersRow = p.signers?.length
     ? `<tr><td style="padding:10px 12px 10px 0;font:13px ${FONT};color:#78716c;white-space:nowrap;vertical-align:top;border-bottom:1px solid #e7e5e4">Signers</td><td style="padding:6px 0;border-bottom:1px solid #e7e5e4">${p.signers
         .map(
-          (s) => `<table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;margin:2px 14px 2px 0"><tr><td style="padding-right:8px">${avatarHtml(s, 24, "#e7e5e4", "#57534e")}</td><td style="font:14px ${FONT};color:#1c1917;white-space:nowrap">${esc(s.name)}</td></tr></table>`,
+          (s) => `<table role="presentation" cellpadding="0" cellspacing="0" style="display:inline-table;margin:2px 14px 2px 0"><tr><td style="padding-right:8px">${avatarHtml(s, 24, "#e7e5e4", "#57534e")}</td><td style="font:14px ${FONT};color:#1c1917;white-space:nowrap">${esc(s.name)}${s.signed ? `<span title="Signed" aria-label="signed" style="margin-left:5px;font:bold 13px ${FONT};color:#15803d">&#10003;</span>` : ""}</td></tr></table>`,
         )
         .join("")}</td></tr>`
     : "";
@@ -170,7 +172,7 @@ export function renderEmail(p: EmailParts): { html: string; text: string } {
     p.message ? `\n${p.messageBy ? `${p.messageBy} added this message:\n` : ""}${p.message}` : "",
     ...(p.paragraphs ?? []).map((x) => `\n${x}`),
     p.details?.length ? "\n" + p.details.map(([k, v]) => `${k}: ${v}`).join("\n") : "",
-    p.signers?.length ? `Signers: ${p.signers.map((x) => x.name).join(", ")}` : "",
+    p.signers?.length ? `Signers: ${p.signers.map((x) => (x.signed ? `${x.name} (signed)` : x.name)).join(", ")}` : "",
     p.security ? "\nThis link is just for you. Please don't share or forward this email. Anyone with the link can view and sign the document as you." : "",
     p.branding === false ? `\n--\nSent by ${p.account}.` : `\n--\nSent by ${p.account} with Signed.md (${PRODUCT_URL}).`,
   ]

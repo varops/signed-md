@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonicalJson, verifyPackageFiles } from "@signed-md/core";
 import { unzipSync } from "fflate";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { getAccount, updateAccount } from "../src/services/accounts.ts";
 import { createDocument, previewDocument, revokeDocument, sendDocument, updateDocument } from "../src/services/documents.ts";
 import { listEvents } from "../src/services/events.ts";
@@ -206,6 +206,15 @@ describe("email banner and avatars", async () => {
   const { setBannerAndAvatars } = await import("../src/services/branding.ts");
   const { avatarUrl } = await import("../src/services/avatars.ts");
 
+  it("marks signers who have signed with a check", () => {
+    const { html, text } = renderEmail({ account: "Acme", hasLogo: false, icon: "document", headline: "x", signers: [
+      { name: "Kate", avatar: null, initials: "K", signed: true },
+      { name: "Ran", avatar: null, initials: "R" },
+    ] });
+    expect(html.match(/aria-label="signed"/g)).toHaveLength(1);
+    expect(text).toContain("Signers: Kate (signed), Ran");
+  });
+
   it("picks readable text and button colours for the banner", () => {
     expect(bannerTheme("#1c1917")).toMatchObject({ text: "#ffffff", buttonBg: "#f6da1c" });
     expect(bannerTheme("#ffffff")).toMatchObject({ text: "#1c1917", buttonBg: "#1c1917" });
@@ -229,5 +238,31 @@ describe("email banner and avatars", async () => {
     expect(off.replace(/<img src="cid:brand@signed\.md"[^>]*>/, "")).not.toContain("<img"); // only the Signed.md footer logo
     await expect(setBannerAndAvatars(ctx, SYS, { banner_color: "blue", avatars: true })).rejects.toMatchObject({ code: "INVALID_REQUEST" });
     await ctx.close();
+  });
+});
+
+describe("failed emails", async () => {
+  const { ctx, user } = await testContext();
+  const { emailFailures } = await import("../src/services/emailstatus.ts");
+  const { resendToSigner } = await import("../src/services/documents.ts");
+  afterAll(() => ctx.close());
+
+  it("shows a refused signing email until a resend goes through", async () => {
+    const d = await createDocument(ctx, user, { content: "# X\n\n{{a.signature:signature}}", signers: [{ key: "a", name: "A", email: "a@fail.example" }] });
+    const send = ctx.mailer.send.bind(ctx.mailer);
+    ctx.mailer.send = async () => { throw new Error("Invalid login: 535 Authentication failed\n    at SMTPConnection"); };
+    await sendDocument(ctx, user, d.id, { approved_revision: (await previewDocument(ctx, user, d.id)).revision });
+    await drainJobs(ctx);
+    expect(await emailFailures(ctx, d.id)).toMatchObject([{ kind: "signing_request", signer_key: "a", error: "Invalid login: 535 Authentication failed", gave_up: false }]);
+
+    ctx.mailer.send = send;
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 120_000 }); // resends wait a minute
+    try {
+      await resendToSigner(ctx, user, d.id, "a");
+      await drainJobs(ctx);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await emailFailures(ctx, d.id)).toEqual([]);
   });
 });
