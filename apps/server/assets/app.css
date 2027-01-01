@@ -632,7 +632,9 @@ figure.signers > figure[data-variant="avatar"]:last-child { margin-inline-end: 0
 
 /* ---- Document page: pages on a canvas, a side panel on the right ---- */
 .wrap.full:has(> .workspace) { padding: 0; }
-.wrap.full:has(> .workspace) > .note { position: fixed; z-index: 6; top: 12px; left: 50%; translate: -50% 0; width: min(560px, calc(100% - 32px)); margin: 0; box-shadow: var(--shadow-medium); }
+.wrap.full:has(> .workspace) > .note { position: fixed; z-index: 100; top: 12px; left: 50%; translate: -50% 0; width: min(560px, calc(100% - 32px)); margin: 0; box-shadow: var(--shadow-medium); }
+/* Floating alerts sit over the page, so their tint mixes with the background instead of showing the page through. */
+.wrap.full:has(> .workspace) > .note[data-variant] { background-color: light-dark(color-mix(in srgb, var(--_variant-color) 8%, var(--background)), color-mix(in srgb, var(--_variant-color) 20%, var(--background))); }
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 380px; height: 100dvh; margin-top: 0 !important; }
 .canvas { overflow: auto; padding: 18px 32px 48px; background: light-dark(#eeedeb, #1c1c1f); }
 .canvas > .pages { max-width: 794px; margin-inline: auto; }
@@ -887,3 +889,8 @@ body.signing-body { background: light-dark(#eeedeb, #1c1c1f); }
 /* Status blocks in the side panel: the heading and its action on one line. */
 .panel-block.row-stretch > h2 { margin: 0; }
 .panel-block.row-stretch > .stack { flex-basis: 100%; }
+
+/* A signer's email that the mail server refused (Signers tab). */
+.email-failed { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0 0; color: var(--danger); }
+.email-failed > svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.email-failed .muted { display: block; word-break: break-word; }
